@@ -5,7 +5,9 @@
 //   - logica (optellen, ritme, afdelingen): plan.js
 //   - prijzen van Albert Heijn (zonder inloggen) via de Edge Function groceries-products; rekenen: prices.js.
 //     Werkt AH niet, dan werkt de lijst gewoon door, alleen zonder prijzen.
+//   - functies aan/uit per gezin (shared/features.js): vaste boodschappen, weekmenu, AH-prijzen (+ goedkoper/gezonder)
 import { storage, account, api, applyTheme, esc, registerSW, canUse, CLOUD } from '../shared/family.js';
+import { appSettings } from '../shared/app-settings.js';
 import * as G from './plan.js';
 import * as PR from './prices.js';
 
@@ -20,6 +22,9 @@ const DKEY = `${FAMILY}:data`;
 const ICON_BACK = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const ICON_CHEV = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const POLL_MS = 15000;
+// Functies aan/uit voor dit gezin (team_apps.settings.features). Test = alleen beheerders.
+const SET = appSettings(APP, () => { if (!typing()) render(); });
+const feat = id => SET.feat(id);
 
 // data = { items (open + vandaag afgevinkt), staples, menu, recipes, history (afgevinkt, laatste 6 maanden), recipesOk, at,
 //          choices (gekozen AH-product per naam), products (die producten + vergelijkbare uit dezelfde subcategorie), pricesAt }
@@ -43,7 +48,8 @@ async function load() {
   loading = true;
   try {
     const since = G.addDays(G.today(), -183), start = new Date(); start.setHours(0, 0, 0, 0);
-    await api('/rest/v1/rpc/grocery_fill', { method: 'POST', body: { p_team: FAMILY } });
+    // vaste boodschappen die aan de beurt zijn: alleen als die functie aan staat
+    await Promise.all([SET.load(), feat('staples') ? api('/rest/v1/rpc/grocery_fill', { method: 'POST', body: { p_team: FAMILY } }) : null]);
     const [items, staples, menu, history, recipes] = await Promise.all([
       api(`/rest/v1/grocery_items?team_id=eq.${FAMILY}&deleted=is.false&or=(checked_at.is.null,checked_at.gte.${start.toISOString()})&select=*`),
       api(`/rest/v1/grocery_staples?team_id=eq.${FAMILY}&deleted=is.false&select=*&order=name`),
@@ -76,7 +82,7 @@ const shop = body => api('/functions/v1/groceries-products', { method: 'POST', b
   .catch(e => { throw e instanceof TypeError ? e : new Error([400, 401, 403, 429, 502].includes(e.status) ? e.message : AH_DOWN); });
 // Eerst de server laten bijwerken wat nog niet van vandaag is, dan keuzes en producten lezen.
 async function loadPrices(refresh = true) {
-  if (!FAMILY || gate() || !navigator.onLine) return;
+  if (!FAMILY || gate() || !navigator.onLine || !feat('prices')) return;
   try {
     if (refresh) { await shop({ mode: 'refresh' }); priceErr = ''; data.pricesAt = new Date().toISOString(); }
   } catch (e) { priceErr = e instanceof TypeError ? '' : e.message; }
@@ -98,6 +104,7 @@ async function loadPrices(refresh = true) {
 }
 // Prijs, bonus en alternatieven van een regel; null zonder gekozen product.
 function priceInfo(it) {
+  if (!feat('prices')) return null;
   const { choice, product } = PR.productFor(it, data.choices, pmap());
   if (!choice) return null;
   if (!product) return { choice, product: null };
@@ -204,7 +211,7 @@ function priceText(pi) {
 }
 // Eén tip per regel: eerst goedkoper, anders gezonder.
 function tipText(pi) {
-  if (!pi || !pi.alt) return '';
+  if (!pi || !pi.alt || !feat('alternatives')) return '';
   const c = pi.alt.cheaper, h = pi.alt.healthier;
   if (c) return `${c.healthier ? 'Goedkoper en gezonder' : 'Goedkoper'}: ${esc(c.product.title)} ${esc(c.product.size)} (${PR.savingText(c)})`;
   if (h) return `Gezonder: ${esc(h.product.title)} (Nutri-Score ${esc(h.product.nutriscore)})`;
@@ -218,6 +225,7 @@ function itemCell(it) {
 }
 // Geschat totaal van wat nog op de lijst staat.
 function totalLine(o) {
+  if (!feat('prices')) return '';
   if (!data.choices.length) return `<p class="sec-f">Tik op een boodschap en kies een product bij Albert Heijn: dan zie je prijs, bonus en een goedkoper of gezonder alternatief.</p>`;
   const t = PR.totals(o, data.choices, pmap());
   if (!t.priced) return priceErr ? `<p class="sec-f">${esc(priceErr)}</p>` : '';
@@ -232,14 +240,15 @@ function vList() {
   let h = navBar(hubLink()) + '<main>' + lt('Boodschappen', esc(me.teamName));
   h += `<form class="add" id="add" autocomplete="off"><input type="text" id="add-text" maxlength="80" placeholder="Wat moet er bij? Bijv. 2 uien" enterkeyhint="done" aria-label="Wat moet er bij?"><button type="submit">Voeg toe</button></form>`;
   if (!o.length && !b.length) {
-    h += `<div class="card"><h2>De lijst is leeg</h2><p class="muted">Typ hierboven wat er bij moet. Of kies gerechten voor deze week: de ingrediënten komen dan vanzelf op de lijst.</p><button class="btn" data-a="go" data-v="menu" style="margin-top:12px">Weekmenu</button></div>`;
+    h += `<div class="card"><h2>De lijst is leeg</h2><p class="muted">Typ hierboven wat er bij moet.${feat('menu') ? ' Of kies gerechten voor deze week: de ingrediënten komen dan vanzelf op de lijst.' : ''}</p>${feat('menu') ? '<button class="btn" data-a="go" data-v="menu" style="margin-top:12px">Weekmenu</button>' : ''}</div>`;
   } else if (o.length) h += totalLine(o);
   for (const g of G.bySection(o)) h += sec(`${g.section[2]} ${esc(g.section[1])}`, `<div class="grp">${g.items.map(itemCell).join('')}</div>`);
   if (b.length) h += sec(`In het mandje (${b.length})`, `<div class="grp">${b.map(itemCell).join('')}<button class="cell tint" data-a="clear"><span class="tx"><span class="tt">Mandje leegmaken</span></span></button></div>`,
     'Afgevinkt per ongeluk? Tik nog een keer op het rondje. Morgen is het mandje vanzelf leeg.');
   const fixed = data.staples.filter(s => s.every_days).length;
-  h += sec('', `<div class="grp"><button class="cell" data-a="go" data-v="menu"><span class="tx"><span class="tt">Weekmenu</span></span><span class="tr">${wk.length ? plural(wk.length, 'gerecht', 'gerechten') : ''}</span>${ICON_CHEV}</button>
-    <button class="cell" data-a="go" data-v="staples"><span class="tx"><span class="tt">Vaste boodschappen</span></span><span class="tr">${fixed || ''}</span>${ICON_CHEV}</button></div>`,
+  h += sec('', `<div class="grp">${feat('menu') ? `<button class="cell" data-a="go" data-v="menu"><span class="tx"><span class="tt">Weekmenu</span></span><span class="tr">${wk.length ? plural(wk.length, 'gerecht', 'gerechten') : ''}</span>${ICON_CHEV}</button>` : ''}
+    ${feat('staples') ? `<button class="cell" data-a="go" data-v="staples"><span class="tx"><span class="tt">Vaste boodschappen</span></span><span class="tr">${fixed || ''}</span>${ICON_CHEV}</button>` : ''}
+    <button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`,
     offline ? 'Geen verbinding: je ziet de laatst opgehaalde lijst.' : 'De lijst is van het hele gezin en ververst vanzelf.');
   return h + '</main>';
 }
@@ -253,10 +262,10 @@ function vItem() {
     <label class="cell field"><span class="fl">Notitie</span><input type="text" id="i-note" value="${esc(d.note)}" maxlength="200" placeholder="bijv. het merk"></label></div>`;
   h += `<p class="sec-f">De afdeling onthoudt de app voor de volgende keer.</p>`;
   h += ahSection(d);
-  h += sec('', `<div class="grp">${st ?`<button class="cell" data-a="staple" data-id="${esc(st.id)}"><span class="tx"><span class="tt">Vaste boodschap</span><span class="st">${G.rhythmLabel(st.every_days)}</span></span>${ICON_CHEV}</button>`
+  h += sec('', `<div class="grp">${!feat('staples') ? '' : st ?`<button class="cell" data-a="staple" data-id="${esc(st.id)}"><span class="tx"><span class="tt">Vaste boodschap</span><span class="st">${G.rhythmLabel(st.every_days)}</span></span>${ICON_CHEV}</button>`
     : `<button class="cell tint" data-a="makestaple"><span class="tx"><span class="tt">Vaste boodschap maken</span><span class="st">Komt dan vanzelf terug op de lijst</span></span></button>`}
-    <button class="cell red" data-a="delitem">${st && st.every_days ? 'Nog genoeg in huis' : 'Van de lijst halen'}</button></div>`,
-    st && st.every_days ? `Komt terug op de lijst vanaf ${G.fmtShort(G.snoozeDate(st.every_days))}.` : '');
+    <button class="cell red" data-a="delitem">${st && st.every_days && feat('staples') ? 'Nog genoeg in huis' : 'Van de lijst halen'}</button></div>`,
+    st && st.every_days && feat('staples') ? `Komt terug op de lijst vanaf ${G.fmtShort(G.snoozeDate(st.every_days))}.` : '');
   return h + '</main>';
 }
 // Product bij Albert Heijn: het gekozen product, "alleen dit merk" en de alternatieven.
@@ -269,13 +278,14 @@ function productLine(p, packs = 1) {
   return s;
 }
 function ahSection(d) {
+  if (!feat('prices')) return '';
   const pi = priceInfo(d);
   if (!pi) return sec('Albert Heijn', `<div class="grp"><button class="cell tint" data-a="product"><span class="tx"><span class="tt">Kies een product bij AH</span><span class="st">Dan zie je prijs, bonus en een goedkoper of gezonder alternatief</span></span></button></div>`);
   const p = pi.product;
   let h = `<button class="cell" data-a="product"><span class="tx"><span class="tt">${p ? esc(p.title) : 'Gekozen product'}</span><span class="st">${p ? (p.available === false ? 'Niet meer te krijgen bij AH. Kies een ander product.' : productLine(p, pi.packs)) : 'Prijs wordt opgehaald…'}</span></span>${ICON_CHEV}</button>`;
   h += `<label class="cell field"><span class="fl">Alleen dit merk</span><input type="checkbox" id="i-brand" data-a="brand" ${pi.choice.brand_only ? 'checked' : ''}></label>`;
   for (const [k, label] of [['cheaper', 'Goedkoper'], ['healthier', 'Gezonder']]) {
-    const a = pi.alt && pi.alt[k]; if (!a) continue;
+    const a = feat('alternatives') && pi.alt && pi.alt[k]; if (!a) continue;
     h += `<button class="cell" data-a="usealt" data-id="${esc(a.product.product_id)}"><span class="tx"><span class="tt">${a.healthier ? 'Goedkoper en gezonder' : label}: ${esc(a.product.title)}</span><span class="st">${productLine(a.product)}</span><span class="hint">Tik om te wisselen${a.saving ? ` · ${PR.savingText(a)}` : ''}</span></span></button>`;
   }
   return sec('Albert Heijn', `<div class="grp">${h}</div>`, pi.packs > 1 && pi.cost ? `Je hebt ${pi.packs} nodig: ${PR.fmtEuro(pi.cost.total)}. De keuze geldt voor het hele gezin, ook de volgende keer.` : 'De keuze geldt voor het hele gezin, ook de volgende keer.');
@@ -382,9 +392,17 @@ function vToList() {
   return h + '</main>';
 }
 
-const VIEWS = { list: vList, item: vItem, product: vProduct, staples: vStaples, staple: vStaple, menu: vMenu, pick: vPick, tolist: vToList };
+// Instellingen: functies aan/uit voor het hele gezin
+function vSettings() {
+  return navBar(backTo('list', 'Lijst'), 'Instellingen') + '<main>' + lt('Instellingen', 'Boodschappen') + SET.section(sec) + '</main>';
+}
+
+const VIEWS = { list: vList, item: vItem, product: vProduct, staples: vStaples, staple: vStaple, menu: vMenu, pick: vPick, tolist: vToList, settings: vSettings };
+// Scherm van een functie die uit staat: terug naar de lijst
+const VIEW_FEATURE = { staples: 'staples', staple: 'staples', menu: 'menu', pick: 'menu', tolist: 'menu', product: 'prices' };
 function render() {
   const g = gate(), a = $('#app');
+  if (VIEW_FEATURE[ui.view] && !feat(VIEW_FEATURE[ui.view])) Object.assign(ui, { view: 'list', draft: null });
   a.innerHTML = g ? navBar(hubLink()) + '<main>' + lt('Boodschappen') + `<div class="card"><p>${g}</p></div></main>` : (VIEWS[ui.view] || vList)();
   onScroll();
 }
@@ -414,6 +432,7 @@ document.addEventListener('click', ev => {
   if (v === 'item') readItem(); else if (v === 'staple') readStaple();
   switch (a) {
     case 'go': go(el.dataset.v, { draft: null, q: el.dataset.v === 'pick' ? '' : ui.q }); break;
+    case 'feature': run(el, () => SET.setFeature(el.dataset.f, el.dataset.v)); break;
     case 'cancel': if (v === 'product') go('item'); else go(v === 'staple' ? (ui.back || 'staples') : v === 'tolist' ? 'menu' : 'list', { draft: null }); break;
     case 'product': if (!ui.draft.name.trim()) { toast('Geef de boodschap eerst een naam.', 'err'); break; }
       go('product', { pq: ui.draft.name.trim(), results: null }); run(null, searchAH); break;

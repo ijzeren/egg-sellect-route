@@ -10,6 +10,18 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.26.0', date: '2026-11-28', title: 'Functies aan of uit in alle apps',
+    notes: [
+      { app: 'hub', text: 'In elke app staat nu Instellingen → Functies. De gezinsbeheerder zet daar onderdelen aan, uit of op Test (alleen beheerders zien het). Wat al is ingevoerd, blijft bewaard.', kb: 'functies' },
+      { app: 'training', text: 'Functies: Gezondheid (gewicht en stappen) en de stem bij Pilates kun je voor het gezin uitzetten. Instellingen vind je onder de programma\'s.', kb: 'functies' },
+      { app: 'recipes', text: 'Functies: Gerechten importeren en de gezondheidsscore kun je uitzetten. Instellingen staat onder aan de lijst.', kb: 'functies' },
+      { app: 'agenda', text: 'Functies: huiswerk, schoolrooster invoeren, agendalinks en afspraken uit Egg-sellent en Training kun je los uitzetten.', kb: 'functies' },
+      { app: 'finance', text: 'Functies: bankkoppeling, vaste lasten en uitbetalingen verhuur kun je los uitzetten.', kb: 'functies' },
+      { app: 'rentals', text: 'Functies: aangifte toeristenbelasting, kosten en begroting en de uitbetalingen kun je los uitzetten.', kb: 'functies' },
+      { app: 'groceries', text: 'Functies: vaste boodschappen, weekmenu en prijzen van AH kun je uitzetten. "Goedkoper of gezonder" is een uitbreiding op de prijzen.', kb: 'functies' },
+    ],
+  },
+  {
     version: '3.25.0', date: '2026-11-28', title: 'Voorraad klopt weer, en functies aan of uit',
     notes: [
       { app: 'eggs', text: 'Voorraad: een telling direct na een levering telt nu als "vóór de ronde". Wat je daarna verkoopt, gaat er meteen af. Daardoor stond de voorraad sinds 25 november 334 eieren te hoog; dat is hersteld.', kb: 'eggs-voorraad' },

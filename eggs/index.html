@@ -275,7 +275,7 @@ html.pop::view-transition-old(root){animation-name:vt-out-r;z-index:2} html.pop:
 
 <script>
 'use strict';
-const APP_VERSION = '3.25.0';
+const APP_VERSION = '3.26.0';
 const KEY = 'eggselent-data-v1';
 const UIKEY = 'eggselent-ui-v1';
 
@@ -2009,7 +2009,7 @@ function featureSection(){
     return `<div class="cell stack"${parent ? ' style="padding-left:32px"' : ''}><span class="tx"><span class="tt">${parent ? '↳ ' : ''}${esc(f.name)}</span><span class="st">${esc(f.about)}${blocked ? ` Werkt niet zolang ${esc(parent.name)} uit staat.` : ''}</span></span>
       <div class="segc" role="group" aria-label="${esc(f.name)}">${Object.entries(F.STATES).map(([k, l]) => `<button data-act="feature" data-f="${esc(f.id)}" data-v="${k}" ${fa} aria-pressed="${st === k}">${l}</button>`).join('')}</div></div>`;
   });
-  return sec('Functies', grp(rows.join('')), `Voor het hele gezin. Test = alleen beheerders zien het: zo probeer je iets uit voordat iedereen het krijgt. Wat al is ingevoerd blijft bewaard als je iets uitzet.${famAdmin() ? '' : ' Dit stelt de gezinsbeheerder in.'}`);
+  return sec('Functies', grp(rows.join('')), `Voor het hele gezin. Test = alleen beheerders zien het: zo probeer je iets uit voordat iedereen het krijgt. Wat al is ingevoerd blijft bewaard als je iets uitzet. <a href="../?article=functies">Hoe werkt het?</a>${famAdmin() ? '' : ' Dit stelt de gezinsbeheerder in.'}`);
 }
 
 function notifSection(){

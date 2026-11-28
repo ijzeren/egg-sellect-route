@@ -9,7 +9,9 @@
 //     integrations, type bank); hier alleen knoppen, de status en de terugkeer van de bank (?code=…&state=…)
 //   - fase 2: uitbetalingen van Booking.com en Airbnb koppelen aan boekingen in Verhuur (payouts.js), alleen voor
 //     beheerders van Verhuur; boekingen worden niet op de telefoon bewaard
+//   - functies aan/uit per gezin (shared/features.js): bankkoppeling, vaste lasten, uitbetalingen verhuur
 import { storage, account, api, applyTheme, esc, registerSW, canUse, CLOUD, CFG } from '../shared/family.js';
+import { appSettings } from '../shared/app-settings.js';
 import * as M from './money.js';
 import * as P from './payouts.js';
 import { parseFile, period, ibanHash, dropKnown } from './import.js';
@@ -42,6 +44,9 @@ const daysLeft = b => (b.config && b.config.valid_until ? Math.floor((Date.parse
 const bankNeedsCare = b => b.status === 'error' || (daysLeft(b) !== null && daysLeft(b) <= BANK_WARN_DAYS) || !(b.config && b.config.valid_until);
 let ui = { view: bankReturn ? 'bankdone' : 'home', bankDone: null, m: M.month(TODAY()), acc: storage.get(APP, `${FAMILY}:acc`) || '', f: { m: '', cat: '', q: '' }, id: null, draft: null, back: 'home', imp: null, limit: 150 };
 let loading = false, offline = false;
+// Functies aan/uit voor dit gezin (team_apps.settings.features). Test = alleen beheerders.
+const SET = appSettings(APP, () => { if (!['tx', 'rule', 'account', 'import', 'cats', 'link', 'bankdone'].includes(ui.view)) render(); });
+const feat = id => SET.feat(id);
 
 const cat = id => data.cats.find(c => c.id === id && !c.deleted);
 const acct = id => data.accounts.find(a => a.id === id);
@@ -55,7 +60,7 @@ const isTransfer = t => !!t.counterparty_hash && data.accounts.some(a => a.iban_
 const rentAdmin = () => !!(me && me.apps && me.apps.rentals && me.apps.rentals.role === 'admin' && canUse('rentals'));
 let rent = null; // { houses, bookings, amounts: { booking_id: rij }, payouts }
 async function loadRent() {
-  if (!rentAdmin()) { rent = null; return; }
+  if (!rentAdmin() || !feat('payouts')) { rent = null; return; }
   const [houses, bookings, amounts, payouts] = await Promise.all([
     api(`/rest/v1/rental_houses?team_id=eq.${FAMILY}&deleted=is.false&select=id,name&order=sort,name`),
     api(`/rest/v1/rental_bookings?team_id=eq.${FAMILY}&deleted=is.false&status=eq.booked&source=neq.own&select=id,house_id,source,status,arrival,departure,external_id,guests,deleted&order=arrival`),
@@ -93,7 +98,8 @@ async function load() {
       api(`/rest/v1/team_members?team_id=eq.${FAMILY}&select=user_id,name,role&order=joined_at`).catch(() => data.members),
       loadTxs(),
       loadRent().catch(() => { rent = null; }),
-      api(`/rest/v1/integrations?team_id=eq.${FAMILY}&type=eq.bank&select=id,label,config,status,last_sync_at,last_error,enabled&order=created_at`).catch(() => data.banks),
+      feat('bank') ? api(`/rest/v1/integrations?team_id=eq.${FAMILY}&type=eq.bank&select=id,label,config,status,last_sync_at,last_error,enabled&order=created_at`).catch(() => data.banks) : data.banks,
+      SET.load(),
     ]).then(r => { banks = r[6]; return r; });
     if (!(cats || []).length) {
       await api('/rest/v1/rpc/finance_setup', { method: 'POST', body: { p_team: FAMILY } });
@@ -128,8 +134,8 @@ function persist() {
   const live = new Set(data.cats.map(c => c.id)), from = M.addMonths(M.month(TODAY()), -1);
   const open = data.txs.filter(t => !t.excluded && !live.has(t.category_id) && M.month(t.booked_on) >= from).length;
   const imported = data.accounts.map(a => a.imported_at).filter(Boolean).sort().pop() || null;
-  const care = data.banks.filter(bankNeedsCare).length;
-  storage.set(APP, `${FAMILY}:tile`, { accounts: data.accounts.length, open, imported, bank: care ? 'renew' : data.banks.length ? 'ok' : '' });
+  const care = data.banks.filter(bankNeedsCare).length, bank = feat('bank');
+  storage.set(APP, `${FAMILY}:tile`, { accounts: data.accounts.length, open, imported, bank: !bank ? '' : care ? 'renew' : data.banks.length ? 'ok' : '' });
   if (!storage.set(APP, DKEY, data)) storage.remove(APP, DKEY); // te groot voor de telefoon: dan alleen online
 }
 const need = () => { if (!navigator.onLine) throw new Error('Geen verbinding. Probeer het straks opnieuw.'); };
@@ -197,14 +203,14 @@ function vHome() {
       <button class="btn" data-a="go" data-v="import" style="margin-top:12px">Bestand inlezen</button><p class="small muted" style="margin-top:10px"><a href="../?article=financien-inlezen">Hoe download ik mijn transacties?</a></p></div>
       ${bankSection()}
       <div class="card"><h2>Alleen jij ziet je rekening</h2><p class="muted">Een rekening die jij inleest, is privé. Je kunt hem zelf delen met de beheerders van het gezin, bijvoorbeeld de gezamenlijke rekening. <a href="../?article=financien-privacy">Wie ziet wat?</a></p></div>`;
-    return h + (loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
+    return h + sec('', `<div class="grp"><button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`) + (loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
   }
   h += accChips();
   const txs = visibleTxs(), s = M.summary(txs, data.cats, ui.m), av = M.averages(txs, data.cats, ui.m);
   const now = M.month(TODAY());
   h += `<div class="pager"><button class="nb" data-a="month" data-d="-1" aria-label="Vorige maand">‹</button><button class="lbl" data-a="thismonth"><b>${M.monthName(ui.m)}</b>${ui.m === now ? '<span>deze maand</span>' : ''}</button><button class="nb" data-a="month" data-d="1" aria-label="Volgende maand" ${ui.m >= now ? 'disabled' : ''}>›</button></div>`;
   h += `<div class="tot"><div><span>Bij</span><b>${money(s.inC, { whole: true, sign: true })}</b></div><div><span>Af</span><b>${money(s.outC, { whole: true })}</b></div><div><span>Over</span><b>${money(s.netC, { whole: true, sign: true })}</b></div></div>`;
-  for (const b of data.banks.filter(bankNeedsCare)) {
+  for (const b of feat('bank') ? data.banks.filter(bankNeedsCare) : []) {
     const d = daysLeft(b);
     h += `<button class="banner ${b.status === 'error' || (d !== null && d < 0) ? 'red' : 'orange'}" data-a="go" data-v="accounts" style="width:100%;text-align:left;margin-top:10px"><span>🏦</span><span><b>${d !== null && d < 0 ? 'Bankkoppeling verlopen' : b.status === 'error' ? 'Bankkoppeling werkt niet' : d !== null ? `Bankkoppeling verloopt over ${d} ${d === 1 ? 'dag' : 'dagen'}` : 'Bankkoppeling niet afgemaakt'}</b><br>${b.status === 'error' && b.last_error ? esc(b.last_error) : 'Tik om de toestemming bij de bank te vernieuwen.'}</span></button>`;
   }
@@ -223,10 +229,11 @@ function vHome() {
   if (extra.length) h += sec('', `<div class="grp">${extra.join('')}</div>`);
   h += sec('', `<div class="grp">
     <button class="cell" data-a="list" data-cat="" data-m=""><span class="tx"><span class="tt">Alle transacties</span></span><span class="tr">${txs.length}</span>${ICON_CHEV}</button>
-    <button class="cell" data-a="go" data-v="recurring"><span class="tx"><span class="tt">Vaste lasten</span><span class="st">Wat elke maand terugkomt</span></span>${ICON_CHEV}</button>
-    ${rent ? (() => { const n = openPayouts().length; return `<button class="cell" data-a="go" data-v="payouts"><span class="tx"><span class="tt">Uitbetalingen verhuur</span><span class="st">${n ? `${n} nog te koppelen aan een boeking` : 'Booking.com en Airbnb, gekoppeld aan Verhuur'}</span></span>${n ? `<span class="tr" style="color:var(--orange)">${n}</span>` : ''}${ICON_CHEV}</button>`; })() : ''}
+    ${feat('recurring') ? `<button class="cell" data-a="go" data-v="recurring"><span class="tx"><span class="tt">Vaste lasten</span><span class="st">Wat elke maand terugkomt</span></span>${ICON_CHEV}</button>` : ''}
+    ${rent && feat('payouts') ? (() => { const n = openPayouts().length; return `<button class="cell" data-a="go" data-v="payouts"><span class="tx"><span class="tt">Uitbetalingen verhuur</span><span class="st">${n ? `${n} nog te koppelen aan een boeking` : 'Booking.com en Airbnb, gekoppeld aan Verhuur'}</span></span>${n ? `<span class="tr" style="color:var(--orange)">${n}</span>` : ''}${ICON_CHEV}</button>`; })() : ''}
     <button class="cell" data-a="go" data-v="rules"><span class="tx"><span class="tt">Regels en soorten</span><span class="st">Zo deelt de app vanzelf in</span></span><span class="tr">${data.rules.length}</span>${ICON_CHEV}</button>
     <button class="cell" data-a="go" data-v="accounts"><span class="tx"><span class="tt">Rekeningen</span></span><span class="tr">${data.accounts.length}</span>${ICON_CHEV}</button>
+    <button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button>
     <button class="cell tint" data-a="go" data-v="import"><span class="tx"><span class="tt">Bestand inlezen</span></span></button></div>`,
     offline ? 'Geen verbinding: je ziet de laatst opgehaalde gegevens.' : '');
   return h + '</main>';
@@ -266,7 +273,7 @@ function vTx() {
   h += sec('Soort', `<div class="grp"><label class="cell field"><span class="fl">Soort</span><select id="tx-cat" data-ch="txcat" ${t.excluded ? 'disabled' : ''}>${catOptions(cat(t.category_id) ? t.category_id : '')}</select></label>
     ${cat(t.category_id) && !t.excluded ? `<button class="cell tint" data-a="newrule"><span class="tx"><span class="tt">Altijd zo indelen</span><span class="st">Maak een regel voor ${esc(M.suggestPattern(t.counterparty) || 'deze tegenpartij')}</span></span></button>` : ''}</div>`,
     t.excluded ? '' : t.category_by === 'rule' ? 'Ingedeeld door een regel. Kies je zelf een soort, dan blijft die staan.' : t.category_by === 'manual' ? 'Zelf gekozen. Regels veranderen dit niet meer.' : '');
-  if (rent && c > 0) h += txRent(t);
+  if (rent && feat('payouts') && c > 0) h += txRent(t);
   h += sec('', `<div class="grp"><div class="cell"><span class="tx"><span class="tt">Telt mee in de totalen</span><span class="st">${transfer ? 'Overboeking tussen eigen rekeningen' : 'Uit = bijvoorbeeld een terugbetaling of een overboeking'}</span></span><button class="toggle" role="switch" data-a="excl" aria-checked="${!t.excluded}" aria-label="Telt mee"></button></div></div>`);
   return h + '</main>';
 }
@@ -412,6 +419,7 @@ function vAccounts() {
 
 // Bankkoppeling: alleen je eigen koppeling staat hier (de server en de database laten niets anders zien).
 function bankSection() {
+  if (!feat('bank')) return '';
   if (bankAvail === null && navigator.onLine) { bankAvail = false; api('/functions/v1/integrations', { method: 'POST', body: { mode: 'bank_info', team: FAMILY } }).then(r => { bankAvail = !!(r && r.available); if (bankAvail && ['accounts', 'home'].includes(ui.view)) render(); }).catch(e => { bankAvail = e && e.status ? false : null; }); }
   if (!data.banks.length && !bankAvail) return '';
   const cells = data.banks.map(b => {
@@ -574,8 +582,16 @@ async function doImport() {
   render();
 }
 
-const VIEWS = { bankdone: vBankDone, home: vHome, list: vList, tx: vTx, rules: vRules, rule: vRule, cats: vCats, accounts: vAccounts, account: vAccount, recurring: vRecurring, import: vImport, payouts: vPayouts, link: vLink };
+// Instellingen: functies aan/uit voor het hele gezin
+function vSettings() {
+  return navBar(backTo('home', 'Overzicht'), 'Instellingen') + '<main>' + lt('Instellingen', 'Financiën') + SET.section(sec) + '</main>';
+}
+
+const VIEWS = { bankdone: vBankDone, home: vHome, list: vList, tx: vTx, rules: vRules, rule: vRule, cats: vCats, accounts: vAccounts, account: vAccount, recurring: vRecurring, import: vImport, payouts: vPayouts, link: vLink, settings: vSettings };
+// Scherm van een functie die uit staat: terug naar het overzicht
+const VIEW_FEATURE = { recurring: 'recurring', payouts: 'payouts', link: 'payouts' };
 function render() {
+  if (VIEW_FEATURE[ui.view] && !feat(VIEW_FEATURE[ui.view])) Object.assign(ui, { view: 'home', draft: null });
   const g = ui.view === 'bankdone' ? '' : gate(), a = $('#app');
   a.innerHTML = g ? navBar(hubLink()) + '<main>' + lt('Financiën') + `<div class="card"><p>${g}</p></div></main>` : (VIEWS[ui.view] || vHome)();
   onScroll();
@@ -603,6 +619,7 @@ document.addEventListener('click', ev => {
   else if (v === 'account' && ui.draft) { const n = $('#a-name'); if (n) ui.draft.name = n.value; }
   switch (a) {
     case 'go': go(el.dataset.v, { draft: null, imp: el.dataset.v === 'import' ? null : ui.imp }); break;
+    case 'feature': run(el, () => SET.setFeature(el.dataset.f, el.dataset.v)); break;
     case 'acc': ui.acc = el.dataset.id; storage.set(APP, `${FAMILY}:acc`, ui.acc); render(); break;
     case 'month': ui.m = M.addMonths(ui.m, +el.dataset.d); ui.touched = true; render(); break;
     case 'thismonth': ui.m = M.month(TODAY()); ui.touched = true; render(); break;

@@ -9,7 +9,9 @@
 //   - kosten, begroting en jaaroverzicht (rental_cost_categories, rental_costs, rental_budgets; rekenwerk: year.js),
 //     alleen voor beheerders
 //   - later: inventaris, Lodgify (zie docs/plan-rentals.md)
+//   - functies aan/uit per gezin (shared/features.js): aangifte, kosten en begroting, uitbetalingen
 import { storage, account, api, applyTheme, esc, registerSW, canUse, CLOUD } from '../shared/family.js';
+import { appSettings } from '../shared/app-settings.js';
 import * as R from './tax.js';
 import * as Y from './year.js';
 import * as P from '../finance/payouts.js';
@@ -46,6 +48,9 @@ const guestsText = b => `${plural(b.guests, 'persoon', 'personen')}${b.guests !=
 let data = (FAMILY && storage.get(APP, DKEY)) || { houses: [], bookings: [], amounts: {}, declarations: [], at: null };
 let ui = { view: 'home', houseId: storage.get(APP, `${FAMILY}:house`) || null, id: null, draft: null, month: R.prevMonth(today().slice(0, 7)), year: today().slice(0, 4), cancelled: false };
 let loading = false, offline = false;
+// Functies aan/uit voor dit gezin (team_apps.settings.features). Test = alleen beheerders.
+const SET = appSettings(APP, () => { if (!['edit', 'house', 'cost', 'budget', 'cat'].includes(ui.view)) render(); });
+const feat = id => SET.feat(id);
 
 const house = () => data.houses.find(h => h.id === ui.houseId) || data.houses[0] || null;
 const booking = id => data.bookings.find(b => b.id === id);
@@ -53,7 +58,7 @@ const doneMonths = h => data.declarations.filter(d => d.house_id === h.id).map(d
 const inHouse = () => { const h = house(); return h ? data.bookings.filter(b => b.house_id === h.id && !b.deleted) : []; };
 const payoutsOf = id => (data.payouts || []).filter(p => p.booking_id === id).sort((a, b) => a.paid_on.localeCompare(b.paid_on));
 // alleen tonen als Financiën aan staat: daar koppel je de uitbetalingen
-const unpaidList = () => (isAdmin() && canUse('finance') ? P.unpaid(inHouse(), data.payouts, today()) : []);
+const unpaidList = () => (isAdmin() && canUse('finance') && feat('payouts') ? P.unpaid(inHouse(), data.payouts, today()) : []);
 
 /* ---------- server ---------- */
 async function load() {
@@ -66,10 +71,11 @@ async function load() {
       api(`/rest/v1/rental_bookings?team_id=eq.${FAMILY}&deleted=is.false&select=*&order=arrival`),
       admin ? api(`/rest/v1/rental_booking_amounts?team_id=eq.${FAMILY}&select=*`) : [],
       admin ? api(`/rest/v1/rental_declarations?team_id=eq.${FAMILY}&select=*`) : [],
-      admin ? api(`/rest/v1/rental_booking_payouts?team_id=eq.${FAMILY}&select=id,booking_id,amount,paid_on`).catch(() => []) : [],
+      admin && feat('payouts') ? api(`/rest/v1/rental_booking_payouts?team_id=eq.${FAMILY}&select=id,booking_id,amount,paid_on`).catch(() => []) : admin ? data.payouts || [] : [],
       admin ? api(`/rest/v1/rental_cost_categories?team_id=eq.${FAMILY}&deleted=is.false&select=*`).catch(() => []) : [],
       admin ? api(`/rest/v1/rental_costs?team_id=eq.${FAMILY}&deleted=is.false&select=*&order=date`).catch(() => []) : [],
       admin ? api(`/rest/v1/rental_budgets?team_id=eq.${FAMILY}&select=*`).catch(() => []) : [],
+      SET.load(),
     ]);
     data = { houses: houses || [], bookings: bookings || [], amounts: Object.fromEntries((amounts || []).map(a => [a.booking_id, a])), declarations: declarations || [], payouts: payouts || [], categories: categories || [], costs: costs || [], budgets: budgets || [], at: new Date().toISOString() };
     persist();
@@ -135,7 +141,7 @@ function vHome() {
     html += admin
       ? `<div class="card"><h2>Welk huis verhuren jullie?</h2><p class="muted">Begin met het huis. Daarna kun je boekingen invoeren en de toeristenbelasting aangeven.</p><button class="btn" data-a="newhouse" style="margin-top:12px">Huis toevoegen</button></div>`
       : `<div class="card"><p class="muted">Er staat nog geen huis in. Een beheerder van Verhuur kan het toevoegen.</p></div>`;
-    return html + (loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
+    return html + sec('', `<div class="grp"><button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`) + (loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
   }
   const list = inHouse().filter(b => b.status !== 'cancelled');
   const now = list.filter(b => b.status === 'booked' && b.arrival <= t && t < b.departure);
@@ -147,14 +153,15 @@ function vHome() {
   const due = R.declarationDue(t, doneMonths(h)), dl = pd(due.deadline);
   const dueText = !due.open ? `${monthName(due.month)}: gedaan` : due.late ? `${monthName(due.month)}: nog niet aangegeven (was vóór 5 ${MONL[dl.getMonth()]})` : `${monthName(due.month)}: vóór 5 ${MONL[dl.getMonth()]}`;
   html += sec('', `<div class="grp">
-    ${admin ? `<button class="cell" data-a="decl" data-m="${due.month}"><span class="tx"><span class="tt">Aangifte toeristenbelasting</span><span class="st${due.late ? ' late' : ''}"${due.late ? ' style="color:var(--red)"' : ''}>${dueText}</span></span>${due.late || (due.open && +t.slice(8, 10) <= 5) ? '<span class="tr" style="color:var(--red)">●</span>' : ''}${ICON_CHEV}</button>` : ''}
+    ${admin && feat('decl') ? `<button class="cell" data-a="decl" data-m="${due.month}"><span class="tx"><span class="tt">Aangifte toeristenbelasting</span><span class="st${due.late ? ' late' : ''}"${due.late ? ' style="color:var(--red)"' : ''}>${dueText}</span></span>${due.late || (due.open && +t.slice(8, 10) <= 5) ? '<span class="tr" style="color:var(--red)">●</span>' : ''}${ICON_CHEV}</button>` : ''}
     ${unpaidList().length ? `<button class="cell" data-a="go" data-v="unpaid"><span class="tx"><span class="tt">Nog niet uitbetaald</span><span class="st">${plural(unpaidList().length, 'boeking', 'boekingen')} van Booking.com of Airbnb</span></span><span class="tr" style="color:var(--orange)">${unpaidList().length}</span>${ICON_CHEV}</button>` : ''}
     <button class="cell" data-a="go" data-v="list"><span class="tx"><span class="tt">Alle boekingen</span></span><span class="tr">${inHouse().filter(b => b.arrival.slice(0, 4) === t.slice(0, 4) && R.isStay(b)).length} in ${t.slice(0, 4)}</span>${ICON_CHEV}</button>
-    ${admin ? `<button class="cell" data-a="toyear"><span class="tx"><span class="tt">Jaaroverzicht ${t.slice(0, 4)}</span><span class="st">${yearLine()}</span></span>${ICON_CHEV}</button>
+    ${admin && feat('costs') ? `<button class="cell" data-a="toyear"><span class="tx"><span class="tt">Jaaroverzicht ${t.slice(0, 4)}</span><span class="st">${yearLine()}</span></span>${ICON_CHEV}</button>
     <button class="cell" data-a="tocosts"><span class="tx"><span class="tt">Kosten</span><span class="st">Facturen en vaste lasten invoeren</span></span>${ICON_CHEV}</button>
     <button class="cell" data-a="tobudget"><span class="tx"><span class="tt">Begroting ${t.slice(0, 4)}</span></span>${ICON_CHEV}</button>
     <button class="cell" data-a="go" data-v="cats"><span class="tx"><span class="tt">Kostensoorten</span></span><span class="tr">${cats().length || ''}</span>${ICON_CHEV}</button>` : ''}
     ${admin ? `<button class="cell" data-a="edithouse"><span class="tx"><span class="tt">Huis en toeristenbelasting</span><span class="st">${h.stars ? `${h.stars} ★` : 'Niet geclassificeerd'}</span></span>${ICON_CHEV}</button>` : ''}
+    <button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button>
     <a class="cell" href="../?article=verhuur" style="text-decoration:none;color:inherit"><span class="tx"><span class="tt">Hoe werkt Verhuur?</span></span>${ICON_CHEV}</a></div>`,
     offline ? 'Geen verbinding: je ziet de laatst opgehaalde boekingen.' : '');
   return html + '</main>';
@@ -214,7 +221,7 @@ function vBooking() {
       html += sec(b.source === 'own' ? 'Kosten' : 'Opbrengst en kosten', `<div class="card"><div class="sum">${r.join('')}</div></div>`,
         m.estimated ? 'Geschat: de uitbetaling ontbreekt nog, dus de app rekent met een percentage van de huur (in te stellen bij het huis).' : '');
     }
-    if (b.source !== 'own') {
+    if (b.source !== 'own' && feat('payouts')) {
       const ps = payoutsOf(b.id), got = R.round2(ps.reduce((s, p) => s + Number(p.amount), 0)), exp = R.num(a.payout);
       const late = P.lateFrom(b), isLate = b.status === 'booked' && late && late <= today();
       html += sec('Uitbetaling', `<div class="grp">${ps.map(p => `<div class="cell"><span class="tx"><span class="tt">Ontvangen op ${fmtDay(p.paid_on)}</span>${p.paid_on.slice(0, 4) !== today().slice(0, 4) ? `<span class="st">${p.paid_on.slice(0, 4)}</span>` : ''}</span><span class="tr">${eur(Number(p.amount))}</span></div>`).join('')
@@ -620,8 +627,16 @@ async function seedCats() {
 }
 
 /* ---------- algemeen ---------- */
-const VIEWS = { home: vHome, list: vList, booking: vBooking, edit: vEdit, decl: vDecl, house: vHouse, unpaid: vUnpaid, year: vYear, costs: vCosts, cost: vCost, budget: vBudget, cats: vCats, cat: vCat };
+// Instellingen: functies aan/uit voor het hele gezin
+function vSettings() {
+  return navBar(backTo('home', 'Verhuur'), 'Instellingen') + '<main>' + lt('Instellingen', 'Verhuur') + SET.section(sec) + '</main>';
+}
+
+const VIEWS = { home: vHome, list: vList, booking: vBooking, edit: vEdit, decl: vDecl, house: vHouse, unpaid: vUnpaid, year: vYear, costs: vCosts, cost: vCost, budget: vBudget, cats: vCats, cat: vCat, settings: vSettings };
+// Scherm van een functie die uit staat: terug naar het begin
+const VIEW_FEATURE = { decl: 'decl', unpaid: 'payouts', year: 'costs', costs: 'costs', cost: 'costs', budget: 'costs', cats: 'costs', cat: 'costs' };
 function render() {
+  if (VIEW_FEATURE[ui.view] && !feat(VIEW_FEATURE[ui.view])) Object.assign(ui, { view: 'home', draft: null });
   const g = gate(), a = $('#app');
   const adminOnly = ['edit', 'decl', 'house', 'unpaid', 'year', 'costs', 'cost', 'budget', 'cats', 'cat'].includes(ui.view) && !isAdmin();
   a.innerHTML = g ? navBar(hubLink()) + '<main>' + lt('Verhuur') + `<div class="card"><p>${g}</p></div></main>` : (VIEWS[adminOnly ? 'home' : ui.view] || vHome)();
@@ -637,6 +652,7 @@ document.addEventListener('click', ev => {
   if (v === 'edit') readDraft(); else if (v === 'house') readHouse(); else if (v === 'cost') readCost(); else if (v === 'budget') readBudget(); else if (v === 'cat') readCat();
   switch (a) {
     case 'go': go(el.dataset.v, { draft: null }); break;
+    case 'feature': run(el, () => SET.setFeature(el.dataset.f, el.dataset.v)); break;
     case 'pickhouse': ui.houseId = el.dataset.id; storage.set(APP, `${FAMILY}:house`, ui.houseId); render(); break;
     case 'booking': go('booking', { id: el.dataset.id, from: ['list', 'decl', 'unpaid'].includes(v) ? v : 'home' }); break;
     case 'new': go('edit', { draft: newDraft(), back: v }); break;

@@ -5,7 +5,9 @@
 //   - logica (wat is er op welke dag, rooster plakken): plan.js
 //   - agendalinks (iCal, bijv. Magister): per persoon één of meer links; de server haalt ze op (Edge Function
 //     `integrations`), de afspraken staan in agenda_items met integration_id en zijn hier alleen te lezen
+//   - functies aan/uit per gezin (shared/features.js): huiswerk, schoolrooster, agendalinks, uit andere apps
 import { storage, account, api, applyTheme, esc, registerSW, canUse, CLOUD } from '../shared/family.js';
+import { appSettings } from '../shared/app-settings.js';
 import * as A from './plan.js';
 import { PROGRAMS } from '../training/programs.js';
 
@@ -30,11 +32,16 @@ const toRow = c => ({ kind: c.kind, title: c.title, place: c.place, notes: c.not
 // data = { people, items (plan-vorm), tasks, members, at }
 let data = (FAMILY && storage.get(APP, DKEY)) || { people: [], items: [], tasks: [], members: [], ext: [], links: [], at: null };
 // eigen afspraken + afgeleide afspraken uit Egg-sellent en Training (A.externalItems)
-const allItems = () => data.items.concat(data.ext || []);
+// Functie uit: afspraken uit agendalinks of uit andere apps worden niet getoond (ze blijven bewaard).
+const allItems = () => (feat('links') ? data.items : data.items.filter(it => !it.integration_id)).concat(feat('apps') ? data.ext || [] : []);
+const taskList = () => feat('tasks') ? data.tasks : [];
 const mePerson = () => data.people.find(p => p.user_id && me && p.user_id === me.userId);
 let ui = { view: 'day', day: A.today(), pid: storage.get(APP, `${FAMILY}:pid`) ?? null, id: null, draft: null };
 if (ui.pid === null && mePerson()) ui.pid = mePerson().id;
 let loading = false, offline = false;
+// Functies aan/uit voor dit gezin (team_apps.settings.features). Test = alleen beheerders.
+const SET = appSettings(APP, () => { if (!['edit', 'task', 'timetable', 'people', 'link'].includes(ui.view)) render(); });
+const feat = id => SET.feat(id);
 
 const person = id => data.people.find(p => p.id === id);
 const dots = ids => (ids || []).map(person).filter(Boolean).map(p => `<span class="dot" style="background:${esc(p.color)}" title="${esc(p.name)}"></span>`).join('');
@@ -61,6 +68,7 @@ async function load() {
       soft(api(`/rest/v1/stock_events?team_id=eq.${FAMILY}&kind=eq.delivery&deleted=is.false&select=id,kind,date,ordered,delivered,broken,deleted`)),
       soft(api(`/rest/v1/training_tracks?team_id=eq.${FAMILY}&deleted=is.false&select=id,program,participants,data,deleted`)),
       soft(api(`/rest/v1/integrations?team_id=eq.${FAMILY}&type=eq.ical&select=id,user_id,label,enabled,config,secret_hint,status,last_sync_at,last_error,last_count&order=created_at`)),
+      SET.load(),
     ]);
     const ppl = people || [], mem = members || [];
     const eggApp = (apps || []).find(a => a.app === 'eggs'), es = (eggApp && eggApp.settings) || {};
@@ -163,20 +171,21 @@ function vDay() {
   let h = navBar(hubLink(), '', data.people.length ? plus : '') + '<main>' + lt('Agenda', esc(me.teamName));
   if (!data.people.length) {
     h += `<div class="card"><h2>Wie staan er in de agenda?</h2><p class="muted">Begin met de kinderen (of iedereen in het gezin). Een kind hoeft geen eigen account te hebben.</p><button class="btn" data-a="go" data-v="people" style="margin-top:12px">Personen toevoegen</button></div>`;
-    return h + (loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
+    return h + sec('', `<div class="grp"><button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`) + (loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
   }
   h += chips();
   h += `<div class="pager"><button class="nb" data-a="day" data-d="-1" aria-label="Vorige dag">‹</button><button class="lbl" data-a="today"><b>${d === t ? 'Vandaag' : d === A.addDays(t, 1) ? 'Morgen' : d === A.addDays(t, -1) ? 'Gisteren' : A.DAYNAMES[A.dow(d)]}</b><span>${[t, A.addDays(t, 1), A.addDays(t, -1)].includes(d) ? longDate(d) : longDate(d).split(' ').slice(1).join(' ')}</span></button><button class="nb" data-a="day" data-d="1" aria-label="Volgende dag">›</button></div>`;
   const shown = [...items, ...allItems().filter(it => !it.date && (it.skip || []).includes(d) && (!ui.pid || it.person_ids.includes(ui.pid)) && A.occursOn({ ...it, skip: [] }, d)).map(it => A.atDay(it, d))].sort((a, b) => (a.meet || a.start || '').localeCompare(b.meet || b.start || ''));
   h += `<div class="grp">${shown.length ? shown.map(it => itemCell(it, d)).join('') : '<div class="cell"><span class="tx muted">Niets gepland.</span></div>'}</div>`;
   const open = A.openTasks(data.tasks, ui.pid), soon = open.filter(x => !x.due || x.due <= A.addDays(t, 7)).slice(0, 8);
-  h += sec('Huiswerk', `<div class="grp">${soon.map(taskCell).join('') || '<div class="cell"><span class="tx muted">Geen open huiswerk.</span></div>'}
+  if (feat('tasks')) h += sec('Huiswerk', `<div class="grp">${soon.map(taskCell).join('') || '<div class="cell"><span class="tx muted">Geen open huiswerk.</span></div>'}
     <button class="cell tint" data-a="newtask"><span class="tx"><span class="tt">Huiswerk of toets toevoegen</span></span></button>
     ${open.length > soon.length || data.tasks.some(x => x.done) ? `<button class="cell" data-a="go" data-v="tasks"><span class="tx"><span class="tt">Al het huiswerk</span></span><span class="tr">${open.length} open</span>${ICON_CHEV}</button>` : ''}</div>`);
   h += sec('', `<div class="grp"><button class="cell" data-a="go" data-v="week"><span class="tx"><span class="tt">Weekoverzicht</span></span>${ICON_CHEV}</button>
-    <button class="cell" data-a="timetable"><span class="tx"><span class="tt">Schoolrooster invoeren</span></span>${ICON_CHEV}</button>
-    <button class="cell" data-a="go" data-v="links"><span class="tx"><span class="tt">Agendalinks</span><span class="st">Rooster uit Magister of een andere agenda</span></span>${(data.links || []).some(l => l.enabled && l.status === 'error') ? '<span class="tr late">⚠︎</span>' : (data.links || []).length ? `<span class="tr">${data.links.length}</span>` : ''}${ICON_CHEV}</button>
-    <button class="cell" data-a="go" data-v="people"><span class="tx"><span class="tt">Personen</span></span><span class="tr">${data.people.map(p => `<span class="dot" style="background:${esc(p.color)}"></span>`).join('')}</span>${ICON_CHEV}</button></div>`,
+    ${feat('timetable') ? `<button class="cell" data-a="timetable"><span class="tx"><span class="tt">Schoolrooster invoeren</span></span>${ICON_CHEV}</button>` : ''}
+    ${feat('links') ? `<button class="cell" data-a="go" data-v="links"><span class="tx"><span class="tt">Agendalinks</span><span class="st">Rooster uit Magister of een andere agenda</span></span>${(data.links || []).some(l => l.enabled && l.status === 'error') ? '<span class="tr late">⚠︎</span>' : (data.links || []).length ? `<span class="tr">${data.links.length}</span>` : ''}${ICON_CHEV}</button>` : ''}
+    <button class="cell" data-a="go" data-v="people"><span class="tx"><span class="tt">Personen</span></span><span class="tr">${data.people.map(p => `<span class="dot" style="background:${esc(p.color)}"></span>`).join('')}</span>${ICON_CHEV}</button>
+    <button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`,
     offline ? 'Geen verbinding: je ziet de laatst opgehaalde agenda.' : '');
   return h + '</main>';
 }
@@ -187,7 +196,7 @@ function vWeek() {
   h += chips();
   h += `<div class="pager"><button class="nb" data-a="day" data-d="-7" aria-label="Vorige week">‹</button><button class="lbl" data-a="today"><b>Deze week</b></button><button class="nb" data-a="day" data-d="7" aria-label="Volgende week">›</button></div>`;
   for (let i = 0; i < 7; i++) {
-    const d = A.addDays(ws, i), items = A.dayItems(allItems(), d, ui.pid), tasks = A.openTasks(data.tasks, ui.pid).filter(x => x.due === d);
+    const d = A.addDays(ws, i), items = A.dayItems(allItems(), d, ui.pid), tasks = A.openTasks(taskList(), ui.pid).filter(x => x.due === d);
     h += `<h2 class="sec-h wk${d === t ? ' now' : ''}">${longDate(d)}</h2><div class="grp">${items.map(it => itemCell(it, d)).join('')}${tasks.map(taskCell).join('')}${!items.length && !tasks.length ? '<div class="cell"><span class="tx muted small">Niets</span></div>' : ''}</div>`;
   }
   return h + '</main>';
@@ -354,9 +363,17 @@ async function syncLink(id) {
   return r || {};
 }
 
-const VIEWS = { day: vDay, week: vWeek, item: vItem, edit: vEdit, tasks: vTasks, task: vTask, people: vPeople, timetable: vTimetable, links: vLinks, link: vLink };
+// Instellingen: functies aan/uit voor het hele gezin
+function vSettings() {
+  return navBar(backTo('day', 'Agenda'), 'Instellingen') + '<main>' + lt('Instellingen', 'Agenda') + SET.section(sec) + '</main>';
+}
+
+const VIEWS = { day: vDay, week: vWeek, item: vItem, edit: vEdit, tasks: vTasks, task: vTask, people: vPeople, timetable: vTimetable, links: vLinks, link: vLink, settings: vSettings };
+// Scherm van een functie die uit staat: terug naar de dag
+const VIEW_FEATURE = { tasks: 'tasks', task: 'tasks', timetable: 'timetable', links: 'links', link: 'links' };
 function render() {
   const g = gate(), a = $('#app');
+  if (VIEW_FEATURE[ui.view] && !feat(VIEW_FEATURE[ui.view])) Object.assign(ui, { view: 'day', draft: null });
   a.innerHTML = g ? navBar(hubLink()) + '<main>' + lt('Agenda') + `<div class="card"><p>${g}</p></div></main>` : (VIEWS[ui.view] || vDay)();
   onScroll();
 }
@@ -373,6 +390,7 @@ document.addEventListener('click', ev => {
   if (v === 'edit') readItemDraft(); else if (v === 'task') readTaskDraft(); else if (v === 'timetable') readTt(); else if (v === 'link') readLink();
   switch (a) {
     case 'go': go(el.dataset.v, { draft: null }); break;
+    case 'feature': run(el, () => SET.setFeature(el.dataset.f, el.dataset.v)); break;
     case 'pid': ui.pid = el.dataset.id; storage.set(APP, `${FAMILY}:pid`, ui.pid); render(); break;
     case 'day': ui.day = A.addDays(ui.day, +el.dataset.d); render(); break;
     case 'today': ui.day = A.today(); render(); break;

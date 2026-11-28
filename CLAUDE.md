@@ -39,6 +39,9 @@ Backend: Supabase (zie `supabase/`). Overzicht van bestanden: `README.md`.
   worden) krijgt een regel in `shared/features.js` (`app`, `id`, eventueel `parent` voor een uitbreiding, `def`).
 - Standen: `on`, `test` (alleen beheerders), `off`. Opslag per gezin in `team_apps.settings.features`; de app vraagt
   het na met `ThuisFeatures.on(settings, app, id, isAdmin)`. Schakelaars staan in de app bij Instellingen → Functies.
+- Apps onder de hub gebruiken `shared/app-settings.js` (`appSettings(APP, render)`: `feat(id)`, `load()`, `section(sec)`,
+  `setFeature`); noem de helper in de app `feat('id')`, de test zoekt daarop. Egg-sellent heeft het zelf in `eggs/index.html`.
+  Verberg bij uit ook het scherm zelf (`VIEW_FEATURE` in `render()`) en sla ophalen over waar dat kan.
 - Uitzetten verbergt alleen; gegevens blijven bewaard. `tests/features.test.mjs` controleert de lijst.
 
 ## Hoofdbeheer (alles buiten de gezinnen)

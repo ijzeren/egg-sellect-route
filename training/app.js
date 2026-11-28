@@ -5,7 +5,9 @@
 //   - trainingen per gezin: samen (meerdere deelnemers) of apart; Supabase-tabel training_tracks, lokaal eerst.
 //     Niet iedereen hoeft mee te doen: wie een programma nooit opent, heeft er geen training in.
 //   - gezondheid (v3.17): gewicht en stappen van de iPhone, alleen met toestemming; privé tenzij je deelt (health.js)
+//   - functies aan/uit per gezin (shared/features.js): gezondheid, stem bij Pilates
 import { storage, account, api, applyTheme, esc, registerSW, canUse, CFG } from '../shared/family.js';
+import { appSettings } from '../shared/app-settings.js';
 import * as H from './health.js';
 import * as P from './program.js';
 import { PROGRAMS, programById } from './programs.js';
@@ -153,7 +155,7 @@ const HKEY = `${SCOPE}:health`, HLINK = `${SCOPE}:healthLink`;
 let health = storage.get(APP, HKEY, null) || { mine: null, shared: [], samples: [], allowed: false, child: false, at: null };
 let hPrev = 'programs', hBusy = false, hConsent = false;
 async function loadHealth() {
-  if (!FAMILY || !me) return;
+  if (!FAMILY || !me || !feat('health')) return;
   try {
     const since = P.addDays(P.today(), -45);
     const [ints, samples, perms, role] = await Promise.all([
@@ -180,7 +182,7 @@ function healthLine(s) {
   return [s.weight ? `${H.fmtKg(s.weight.value)}${s.weight.delta ? ` (${s.weight.delta > 0 ? '+' : '−'}${String(Math.abs(s.weight.delta)).replace('.', ',')})` : ''}` : '', s.steps.today != null ? `${H.fmtSteps(s.steps.today)} stappen vandaag` : s.steps.avg != null ? `gem. ${H.fmtSteps(s.steps.avg)} stappen` : ''].filter(Boolean).join(' · ');
 }
 function healthSection() {
-  if (!FAMILY || !me) return '';
+  if (!FAMILY || !me || !feat('health')) return '';
   const t = P.today(), m = health.mine;
   let body;
   if (!m) body = `<button class="cell" data-a="health"><span class="tx"><span class="tt">Gewicht en stappen bijhouden</span><span class="st">Van je iPhone, alleen met jouw toestemming</span></span>${ICON_CHEV}</button>`;
@@ -257,6 +259,13 @@ const daysText = days => P.WEEK_ORDER.filter(d => days.includes(d)).map(d => P.D
 // Uitleg bij Pilates (v3.18): uitgebreid (stappen, figuurtje, tips) of beknopt. Per telefoon onthouden, standaard uitgebreid.
 let guide = storage.get(APP, 'guide', 'full') === 'short' ? 'short' : 'full';
 let voiceOn = storage.get(APP, 'voice', true) !== false;
+// Functies aan/uit voor dit gezin (team_apps.settings.features). Test = alleen beheerders.
+// Niet opnieuw tekenen tijdens een les: dan springt het scherm.
+const SET = appSettings(APP, () => { if (feat('health') && !health.at) loadHealth(); if (['programs', 'home', 'settings'].includes(view)) render(); });
+const feat = id => SET.feat(id);
+let featErr = '';
+// Stem: alleen als de functie aan staat én je hem zelf aan hebt
+const voice = () => voiceOn && feat('voice');
 const full = () => guide === 'full';
 const fig = (id, extra = '') => FIG[id] ? figureSVG(FIG[id], { id }).replace('<svg class="fig"', `<svg class="fig${extra}"`) : '';
 const videoUrl = id => { const en = GUIDE[id] && GUIDE[id].en; return en ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent((/pilates/.test(en) ? en : 'pilates ' + en) + ' beginner') : ''; };
@@ -280,7 +289,9 @@ function render() {
   const a = $('#app');
   if (!canUse('training')) { a.innerHTML = navBar(hubLink()) + '<main>' + lt('Training', esc(me.teamName)) + '<div class="card"><p>Training staat niet aan voor jou in dit gezin. Een beheerder kan de app aanzetten bij <b>Gezin → Apps</b> in het startscherm.</p><a class="btn" href="../?view=family">Naar gezin</a></div></main>'; return; }
   const c = isCircuit();
-  if (view === 'health') a.innerHTML = healthView();
+  if (view === 'health' && !feat('health')) view = 'programs';
+  if (view === 'settings') a.innerHTML = settingsView();
+  else if (view === 'health') a.innerHTML = healthView();
   else if (view === 'programs' || !PROGRAM) a.innerHTML = programsView();
   else if (view === 'home') a.innerHTML = c ? circuitHome() : home();
   else if (view === 'days') a.innerHTML = daysView();
@@ -303,8 +314,16 @@ function programsView() {
   }).join('') + '</div>';
   h += `<p class="sec-f">Ieder kiest zelf aan welke programma's hij of zij meedoet. Samen trainen of apart regel je per programma bij "Wie doen er mee?".</p>`;
   h += healthSection();
+  if (FAMILY) h += `<section class="sec"><div class="grp"><button class="cell" data-a="settings"><span class="tx"><span class="tt">Instellingen</span><span class="st">Functies aan of uit voor het gezin</span></span>${ICON_CHEV}</button></div></section>`;
   h += `<p class="sec-f" id="syncline">${syncText()}</p>`;
   return h + '</main>';
+}
+
+// Instellingen van Training voor het hele gezin: functies aan/uit
+function settingsView() {
+  const sec = (head, body, foot) => `<section class="sec">${head ? `<h2 class="sec-h">${head}</h2>` : ''}${body}${foot ? `<p class="sec-f">${foot}</p>` : ''}</section>`;
+  return navBar(backTo('programs', 'Training'), 'Instellingen') + '<main>' + lt('Instellingen', 'Training')
+    + (featErr ? `<div class="card"><p>${esc(featErr)}</p></div>` : '') + SET.section(sec) + '</main>';
 }
 
 function stats() {
@@ -445,7 +464,7 @@ function dayView() {
   return h + '</main>';
 }
 
-const soundButtons = () => `<span class="snd"><button class="nb" data-a="mute" aria-pressed="${!muted}">${muted ? '🔇' : '🔊'} Piep</button>${V.available() ? `<button class="nb" data-a="voice" aria-pressed="${voiceOn}">${voiceOn ? '🗣️' : '🤐'} Stem</button>` : ''}</span>`;
+const soundButtons = () => `<span class="snd"><button class="nb" data-a="mute" aria-pressed="${!muted}">${muted ? '🔇' : '🔊'} Piep</button>${V.available() && feat('voice') ? `<button class="nb" data-a="voice" aria-pressed="${voiceOn}">${voiceOn ? '🗣️' : '🤐'} Stem</button>` : ''}</span>`;
 function sessionView() {
   const it = S.items[S.i], e = E[it.id], nx = S.items[S.i + 1], big = full();
   const ring = `<div class="ring${big ? ' sm' : ''}"><svg width="200" height="200" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="var(--fill)" stroke-width="8"/><circle id="rg" cx="60" cy="60" r="54" fill="none" stroke="var(--green)" stroke-width="8" stroke-linecap="round" stroke-dasharray="339.29" stroke-dashoffset="0"/></svg><div class="t" id="tm">0:00</div></div>`;
@@ -622,9 +641,9 @@ function goTo(i) {
 
 /* ---------- stem (alleen Pilates): oefening, houding, andere kant, ademhaling ---------- */
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-function talk(t) { if (voiceOn && S && !isCircuit()) V.say(t); }
+function talk(t) { if (voice() && S && !isCircuit()) V.say(t); }
 function announce(prev) {
-  if (!voiceOn || isCircuit()) return;
+  if (!voice() || isCircuit()) return;
   const it = S.items[S.i], e = E[it.id], first = !S.said;
   const phase = first || (prev && prev.ph !== it.ph) ? PHASES[it.ph] + '. ' : '';
   const moved = first || !prev || E[prev.id].p !== e.p;
@@ -633,7 +652,7 @@ function announce(prev) {
   talk(`${first ? `Les ${cur}. ` : ''}${phase}${V.spoken(e.n)}. ${moved && !pre ? cap(V.position(e.p)) + '. ' : ''}${V.spoken(e.r)}.${it.side && !/per kant/i.test(e.r) ? ' Per kant.' : ''}`);
 }
 function voiceTick(it) {
-  if (!voiceOn || isCircuit() || !S.said) return;
+  if (!voice() || isCircuit() || !S.said) return;
   const nx = S.items[S.i + 1], f = 1 - S.left / it.s;
   if (nx && it.s >= 40 && S.left <= 10 && !S.said.pre) {
     S.said.pre = 1; const a = E[it.id], b = E[nx.id];
@@ -676,7 +695,7 @@ function complete(manual) {
   lastDone = P.record(prog, isCircuit() ? P.nextSessionNo(prog) : cur, P.today(), manual);
   save();
 }
-function finish() { const pil = !isCircuit(); endSession(); complete(false); view = 'done'; render(); if (pil && voiceOn) V.say('Les klaar. Goed gedaan!'); }
+function finish() { const pil = !isCircuit(); endSession(); complete(false); view = 'done'; render(); if (pil && voice()) V.say('Les klaar. Goed gedaan!'); }
 
 function onScroll() { const n = document.getElementById('nav'); if (n) n.classList.toggle('scrolled', window.scrollY > 4); }
 window.addEventListener('scroll', onScroll, { passive: true });
@@ -685,6 +704,8 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
   if (a === 'program') { openProgram(b.dataset.id); pick = null; confirmBox = ''; view = P.hasSchedule(prog) ? 'home' : 'days'; render(); }
   else if (a === 'programs') { view = 'programs'; confirmBox = ''; render(); }
+  else if (a === 'settings') { view = 'settings'; featErr = ''; render(); }
+  else if (a === 'feature') { featErr = ''; SET.setFeature(b.dataset.f, b.dataset.v).catch(e => { featErr = e.message || String(e); if (view === 'settings') render(); }); }
   else if (a === 'health') { if (view !== 'health') hPrev = view; view = 'health'; render(); loadHealth(); }
   else if (a === 'hback') { view = hPrev === 'health' ? 'programs' : hPrev; render(); }
   else if (['hon', 'hnew', 'hshare', 'hoff', 'hcopy'].includes(a)) { if (a === 'hon') hConsent = !!(document.getElementById('hconsent') || {}).checked; healthAct(a); }
@@ -738,4 +759,5 @@ startProgram();
 render();
 syncNow();
 loadHealth();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadHealth(); });
+SET.load();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadHealth(); SET.load(); } });

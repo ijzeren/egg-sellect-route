@@ -3,7 +3,9 @@
 //   - toevoegen, wijzigen en sterren geven kan alleen met verbinding
 //   - de gezondheidsscore zet de Assistent (geplande routine, zie docs/recipe-scores.md); wijzig je het recept,
 //     dan wordt hij opnieuw bepaald
+//   - functies aan/uit per gezin (shared/features.js): importeren, gezondheidsscore
 import { storage, account, api, applyTheme, esc, registerSW, canUse, CLOUD } from '../shared/family.js';
+import { appSettings } from '../shared/app-settings.js';
 import * as R from './recipe.js';
 import { parseRecipes, htmlToMarkdown, isHtml, sameTitle } from './import.js';
 
@@ -36,6 +38,9 @@ async function fetchAll(path) {
   }
 }
 const isAdmin = () => !!(me && me.apps && me.apps.recipes && me.apps.recipes.role === 'admin');
+// Functies aan/uit voor dit gezin (team_apps.settings.features). Test = alleen beheerders.
+const SET = appSettings(APP, () => { if (ui.view !== 'edit' && ui.view !== 'import') render(); });
+const feat = id => SET.feat(id);
 const canEdit = r => r && me && (r.user_id === me.userId || isAdmin());
 // Alle kolommen behalve de originele upload (source): die is alleen voor de Assistent en kan groot zijn.
 const COLS = 'id,team_id,user_id,author,title,intro,category,servings,ingredients,steps,tools,tips,pairs,health_score,health_notes,health_scored_at,status,source_name,deleted,created_at,updated_at';
@@ -52,6 +57,7 @@ async function load() {
       fetchAll(`/rest/v1/recipes?team_id=eq.${FAMILY}&deleted=is.false&select=${COLS}&order=created_at,id`),
       fetchAll(`/rest/v1/recipe_ratings?team_id=eq.${FAMILY}&select=recipe_id,user_id,stars&order=recipe_id,user_id`),
       api(`/rest/v1/team_members?team_id=eq.${FAMILY}&select=user_id,name&order=joined_at`).catch(() => data.members),
+      SET.load(),
     ]);
     data = { recipes: recipes || [], ratings: ratings || [], members: members || [], at: new Date().toISOString() };
     storage.set(APP, DKEY, data);
@@ -106,7 +112,7 @@ const hubLink = () => `<a class="nb back" href="../" aria-label="Naar alle apps"
 const backTo = (v, txt) => `<button class="nb back" data-a="go" data-v="${v}">${ICON_BACK}<span>${txt}</span></button>`;
 const lt = (t, sub) => `<div class="lt"><h1 tabindex="-1">${t}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
 const sec = (head, body, foot) => `<section class="sec">${head ? `<h2 class="sec-h">${head}</h2>` : ''}${body}${foot ? `<p class="sec-f">${foot}</p>` : ''}</section>`;
-const hs = score => { const l = R.healthLabel(score); return `<span class="hs ${l.cls}" aria-label="Gezondheid: ${score ?? 'volgt'}">${score ?? '…'}</span>`; };
+const hs = score => { if (!feat('health')) return ''; const l = R.healthLabel(score); return `<span class="hs ${l.cls}" aria-label="Gezondheid: ${score ?? 'volgt'}">${score ?? '…'}</span>`; };
 
 let toastTimer = null;
 function toast(msg, kind) {
@@ -135,21 +141,22 @@ function vList() {
   const all = data.recipes, nf = R.filterCount(ui.filter);
   const list = R.sortRecipes(all.filter(x => R.matches(x, ui.q) && R.passes(x, data.ratings, ui.filter)), data.ratings, ui.sort);
   if (!all.length) {
-    h += `<div class="card"><h2>Nog geen gerechten</h2><p class="muted">Zet je favoriete gerechten erin, met ingrediënten en het bereidingsschema. Iedereen in het gezin kan sterren geven; zo zie je wat de familie het lekkerst vindt.</p><button class="btn" data-a="new" style="margin-top:12px">Eerste gerecht toevoegen</button><button class="btn plain" data-a="import" style="margin-top:4px">Gerechten importeren</button></div>`;
-    return h + (offline ? '<p class="sec-f">Geen verbinding.</p>' : loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
+    h += `<div class="card"><h2>Nog geen gerechten</h2><p class="muted">Zet je favoriete gerechten erin, met ingrediënten en het bereidingsschema. Iedereen in het gezin kan sterren geven; zo zie je wat de familie het lekkerst vindt.</p><button class="btn" data-a="new" style="margin-top:12px">Eerste gerecht toevoegen</button>${feat('import') ? '<button class="btn plain" data-a="import" style="margin-top:4px">Gerechten importeren</button>' : ''}</div>`;
+    return h + sec('', `<div class="grp"><button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`) + (offline ? '<p class="sec-f">Geen verbinding.</p>' : loading ? '<p class="sec-f">Laden…</p>' : '') + '</main>';
   }
   h += `<div class="searchrow"><label class="search"><span aria-hidden="true">🔍</span><input type="search" id="q" value="${esc(ui.q)}" placeholder="Zoek op gerecht of ingrediënt" aria-label="Zoeken"></label>
     <button class="fbtn${nf ? ' on' : ''}" data-a="filters" aria-label="Filters${nf ? `, ${nf} actief` : ''}">Filter${nf ? ` · ${nf}` : ''}</button></div>`;
   if (nf) h += `<div class="fchips">${activeFilters().map(([label, key, val]) => `<button data-a="unfilter" data-k="${key}" data-v="${esc(val)}">${esc(label)} ✕</button>`).join('')}<button class="clear" data-a="clearfilters">Wis alles</button></div>`;
-  h += `<div class="segc" role="group">${[['top', 'Lekkerst'], ['health', 'Gezondst'], ['new', 'Nieuw'], ['az', 'A-Z']].map(([v, l]) => `<button data-a="sort" data-v="${v}" aria-pressed="${ui.sort === v}">${l}</button>`).join('')}</div>`;
+  h += `<div class="segc" role="group">${[['top', 'Lekkerst'], ['health', 'Gezondst'], ['new', 'Nieuw'], ['az', 'A-Z']].filter(([v]) => v !== 'health' || feat('health')).map(([v, l]) => `<button data-a="sort" data-v="${v}" aria-pressed="${ui.sort === v}">${l}</button>`).join('')}</div>`;
   h += sec('', `<div class="grp">${list.slice(0, ui.shown).map(x => {
     const r = R.ratingOf(data.ratings, x.id), mins = R.totalMinutes(x.steps);
     const sub = [x.status === 'import' ? '<span class="imp">Wordt verrijkt</span>' : '', r.count ? `<span class="star">★</span> ${R.fmtStars(r.avg)} (${r.count})` : 'Nog geen sterren', mins ? R.fmtMinutes(mins) : '', esc(x.author || '')].filter(Boolean).join(' · ');
     return `<button class="cell" data-a="open" data-id="${esc(x.id)}"><span class="tx"><span class="tt">${esc(x.title)}</span><span class="st">${sub}</span></span>${hs(x.health_score)}${ICON_CHEV}</button>`;
   }).join('') || `<div class="cell"><span class="tx muted">Niets gevonden.${nf ? ' <button class="link" data-a="clearfilters" style="min-height:0">Wis de filters</button>' : ''}</span></div>`}</div>`
     + (list.length > ui.shown ? `<button class="btn plain" id="more" data-a="more" style="margin-top:6px">Toon meer (${list.length - ui.shown})</button>` : ''),
-  `${list.length < all.length ? `${list.length} van ${all.length}` : all.length} ${all.length === 1 ? 'gerecht' : 'gerechten'}. Het getal is de gezondheidsscore (1-10); "…" = wordt nog bepaald.${offline ? ' Geen verbinding: je ziet de laatst opgehaalde gerechten.' : ''}`);
-  h += `<div style="margin-top:8px"><button class="btn plain" data-a="import">Gerechten importeren</button></div>`;
+  `${list.length < all.length ? `${list.length} van ${all.length}` : all.length} ${all.length === 1 ? 'gerecht' : 'gerechten'}. ${feat('health') ? ' Het getal is de gezondheidsscore (1-10); "…" = wordt nog bepaald.' : ''}${offline ? ' Geen verbinding: je ziet de laatst opgehaalde gerechten.' : ''}`);
+  h += sec('', `<div class="grp">${feat('import') ? `<button class="cell" data-a="import"><span class="tx"><span class="tt">Gerechten importeren</span></span>${ICON_CHEV}</button>` : ''}
+    <button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${ICON_CHEV}</button></div>`);
   return h + '</main>';
 }
 
@@ -177,7 +184,7 @@ function vFilter() {
   h += sec('Soort', multi('cats', R.CATEGORIES.filter(([id]) => used.has(id) || f.cats.includes(id))));
   h += sec('Bereiding', multi('methods', R.METHODS.filter(([id]) => usedM.has(id) || f.methods.includes(id))) + `<div style="height:8px"></div>` + one('time', R.TIME_OPTS));
   h += sec('Aantal personen', one('servings', R.SERVING_OPTS));
-  h += sec('Gezondheidsscore', one('health', R.HEALTH_OPTS));
+  if (feat('health')) h += sec('Gezondheidsscore', one('health', R.HEALTH_OPTS));
   h += sec('Sterren van het gezin', one('stars', R.STAR_OPTS));
   h += sec('Met ingrediënt', `<div class="grp"><label class="cell field"><span class="fl">Bevat</span><input type="text" id="f-with" value="${esc(f.withIng)}" placeholder="bijv. kip, ui"></label></div>${ingChips('withIng')}`, 'Meerdere met een komma: het gerecht moet ze allemaal bevatten.');
   h += sec('Zonder ingrediënt', `<div class="grp"><label class="cell field"><span class="fl">Zonder</span><input type="text" id="f-without" value="${esc(f.withoutIng)}" placeholder="bijv. noten, varkensvlees"></label></div>${ingChips('withoutIng')}`);
@@ -198,7 +205,7 @@ function vDetail() {
   h += lt(esc(x.title), [R.categoryName(x.category), x.author ? `van ${esc(x.author)}` : '', p.total ? R.fmtMinutes(p.total) : ''].filter(Boolean).join(' · '));
   if (x.intro) h += `<p style="padding:0 20px;margin:0 0 8px;line-height:1.45">${esc(x.intro)}</p>`;
   if (x.status === 'import') h += `<div class="card"><h2>Geïmporteerd · wordt verrijkt</h2><p class="muted small" style="line-height:1.45">De Assistent maakt dit gerecht af met de juiste stappen, bereidingstijden en hoeveelheden uit je originele bestand${x.source_name ? ` (${esc(x.source_name)})` : ''}. Daarna wordt het originele bestand verwijderd en volgt de gezondheidsscore. Meestal binnen een dag.</p></div>`;
-  h += `<div class="card health">${hs(x.health_score)}<div><h2>${x.health_score == null ? 'Gezondheidsscore volgt' : `${l.text} · ${x.health_score} van 10`}</h2>
+  if (feat('health')) h += `<div class="card health">${hs(x.health_score)}<div><h2>${x.health_score == null ? 'Gezondheidsscore volgt' : `${l.text} · ${x.health_score} van 10`}</h2>
     <p>${x.health_score == null ? 'De Assistent beoordeelt nieuwe en gewijzigde gerechten automatisch, meestal binnen een dag.' : esc(x.health_notes || '')}</p></div></div>`;
   h += `<div class="card"><h2>Jouw sterren</h2><div class="stars" role="group" aria-label="Geef sterren">${[1, 2, 3, 4, 5].map(n => `<button data-a="rate" data-n="${n}" class="${n <= mine ? 'on' : ''}" aria-label="${n} ${n === 1 ? 'ster' : 'sterren'}" aria-pressed="${n === mine}">★</button>`).join('')}</div>
     <p class="muted small" style="margin-top:6px">${r.count ? `Gezin: <span class="star">★</span> ${R.fmtStars(r.avg)} · ${r.list.map(v => `${esc(memberName(v.user_id))} ${v.stars}`).join(', ')}` : 'Nog niemand heeft sterren gegeven.'}</p></div>`;
@@ -332,11 +339,18 @@ async function saveImport() {
   return (out || []).length;
 }
 
+// Instellingen: functies aan/uit voor het hele gezin
+function vSettings() {
+  return navBar(backTo('list', 'Gerechten'), 'Instellingen') + '<main>' + lt('Instellingen', 'Gerechten') + SET.section(sec) + '</main>';
+}
 function render() {
   const g = gate();
   const a = $('#app');
+  // Functie uit: haar scherm, sortering en filter doen niet meer mee (de bewaarde keuze blijft staan)
+  if (ui.view === 'import' && !feat('import')) ui.view = 'list';
+  if (!feat('health')) { if (ui.sort === 'health') ui.sort = 'top'; if (ui.filter.health) ui.filter.health = ''; }
   if (g) a.innerHTML = navBar(hubLink()) + '<main>' + lt('Gerechten') + `<div class="card"><p>${g}</p></div></main>`;
-  else a.innerHTML = ui.view === 'detail' ? vDetail() : ui.view === 'edit' ? vEdit() : ui.view === 'import' ? vImport() : ui.view === 'filter' ? vFilter() : vList();
+  else a.innerHTML = ui.view === 'detail' ? vDetail() : ui.view === 'edit' ? vEdit() : ui.view === 'import' ? vImport() : ui.view === 'filter' ? vFilter() : ui.view === 'settings' ? vSettings() : vList();
   watchMore();
   onScroll();
 }
@@ -357,6 +371,7 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-a]'); if (!el || el.disabled) return;
   const a = el.dataset.a;
   if (a === 'go') go(el.dataset.v);
+  else if (a === 'feature') run(el, () => SET.setFeature(el.dataset.f, el.dataset.v));
   else if (a === 'open') go('detail', { id: el.dataset.id, servings: null });
   else if (a === 'sort') { ui.sort = el.dataset.v; ui.shown = PAGE; storage.set(APP, 'sort', ui.sort); render(); }
   else if (a === 'more') { ui.shown += PAGE; render(); }

@@ -420,12 +420,21 @@ De verwachte verkoop komt per adres uit de afspraken, de frequentie, de voorkeur
 <p><b>Voorraad per dag</b> laat per dag zien: begin, geleverd, verkocht, correcties en tellingen, en wat er aan het eind lag. Zo zie je waar een verschil vandaan komt.</p>`,
   },
   {
-    slug: 'functies', app: 'hub', title: 'Functies aan- of uitzetten (of eerst testen)', updated: '2026-11-28', version: '3.25.0',
-    body: `<p>Sommige onderdelen van een app kun je per gezin aan- of uitzetten. Bijvoorbeeld in Egg-sellent: <b>Doosjes bijhouden</b>, <b>Stroopwafels</b> en <b>Afrekenen met SumUp</b>. Je vindt ze in de app bij <b>Instellingen → Functies</b>. Alleen de gezinsbeheerder kan ze wijzigen.</p>
+    slug: 'functies', app: 'hub', title: 'Functies aan- of uitzetten (of eerst testen)', updated: '2026-11-28', version: '3.26.0',
+    body: `<p>Sommige onderdelen van een app kun je per gezin aan- of uitzetten. Je vindt ze in elke app bij <b>Instellingen → Functies</b>. Alleen de gezinsbeheerder kan ze wijzigen; de anderen zien wat er aan staat.</p>
 <ul><li><b>Aan</b>: iedereen in het gezin ziet het.</li>
 <li><b>Test</b>: alleen beheerders zien het. Zo probeer je iets uit voordat de rest het krijgt.</li>
 <li><b>Uit</b>: niemand ziet het. Wat al is ingevoerd, blijft bewaard; zet je het weer aan, dan is alles terug.</li></ul>
-<p>Een <b>uitbreiding</b> (met ↳ ervoor) hoort bij de functie erboven. Staat die functie uit, dan werkt de uitbreiding ook niet. Voorbeeld: <b>Aankondigen aan de deur</b> hoort bij <b>Stroopwafels</b>.</p>`,
+<p>Een <b>uitbreiding</b> (met ↳ ervoor) hoort bij de functie erboven. Staat die functie uit, dan werkt de uitbreiding ook niet. Voorbeeld: <b>Aankondigen aan de deur</b> hoort bij <b>Stroopwafels</b>.</p>
+<h3>Waar staat het?</h3>
+<ul><li><b>Egg-sellent</b>: tab Instellingen. Doosjes bijhouden, Stroopwafels (↳ Aankondigen aan de deur), Afrekenen met SumUp.</li>
+<li><b>Training</b>: onder de programma's. Gezondheid, Stem bij Pilates.</li>
+<li><b>Gerechten</b>: onder aan de lijst. Gerechten importeren, Gezondheidsscore.</li>
+<li><b>Agenda</b>: onder aan de dag. Huiswerk en toetsen, Schoolrooster invoeren, Agendalinks, Uit andere apps.</li>
+<li><b>Financiën</b>: onder aan het overzicht. Bankkoppeling, Vaste lasten, Uitbetalingen verhuur.</li>
+<li><b>Verhuur</b>: onder aan het begin. Aangifte toeristenbelasting, Kosten en begroting, Uitbetalingen.</li>
+<li><b>Boodschappen</b>: onder aan de lijst. Vaste boodschappen, Weekmenu, Prijzen van Albert Heijn (↳ Goedkoper of gezonder).</li></ul>
+<p>Goed om te weten: staan <b>Vaste boodschappen</b> uit, dan zet de app ze ook niet meer vanzelf op de lijst. Staan <b>Agendalinks</b> uit, dan zie je de afspraken uit die links niet in de agenda.</p>`,
   },
   {
     slug: 'financien-inlezen', app: 'finance', title: 'Financiën: transacties van je bank inlezen', updated: '2026-11-25', version: '3.19.0',

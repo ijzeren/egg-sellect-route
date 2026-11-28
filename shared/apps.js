@@ -9,11 +9,15 @@ import { PROGRAMS } from '../training/programs.js';
 import { ratingOf, fmtStars } from '../recipes/recipe.js';
 import { dayItems, dueSoon, kindOf, externalItems } from '../agenda/plan.js';
 import { isStay, nights, declarationDue } from '../rentals/tax.js';
+import './features.js';
 
 const DSH = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 const MON = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const short = s => { const d = P.pd(s); return `${DSH[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Functie aan voor deze gebruiker? Uit de kopie van team_apps.settings die de app op de telefoon bewaart (shared/app-settings.js).
+const featOn = (account, storage, app, id) => globalThis.ThuisFeatures.on(storage.get(app, `${account.teamId}:appSettings`) || {}, app, id,
+  account.role === 'admin' || !!(account.apps && account.apps[app] && account.apps[app].role === 'admin'));
 
 //   about   één zin voor het aanzetten van de app
 //   roles   rollen binnen de app (optioneel); 'member' is de standaard voor wie geen gezinsbeheerder is
@@ -98,10 +102,12 @@ export const APPS = [
       if (!d || !(d.people || []).length) return { line: 'Rooster, sport en huiswerk', sub: '' };
       const p = d.people.find(x => x.user_id && x.user_id === account.userId), pid = p ? p.id : null;
       const tr = Object.values(storage.get('training', `${account.teamId}:tracks`, {}) || {}).filter(t => t && t.data);
-      const ext = tr.length
+      const on = id => featOn(account, storage, 'agenda', id);
+      const ext = !on('apps') ? [] : tr.length
         ? (d.ext || []).filter(x => !(x.ext && x.ext.app === 'training')).concat(externalItems({ tracks: tr, programs: PROGRAMS, people: d.people }))
         : d.ext || [];
-      const items = dayItems((d.items || []).concat(ext), today, pid), soon = dueSoon(d.tasks, pid, today);
+      const own = on('links') ? d.items || [] : (d.items || []).filter(it => !it.integration_id);
+      const items = dayItems(own.concat(ext), today, pid), soon = on('tasks') ? dueSoon(d.tasks, pid, today) : [];
       const hw = soon.length ? plural(soon.length, 'taak', 'taken') + ' huiswerk voor morgen' : '';
       if (!items.length) return { line: 'Vandaag niets gepland', sub: hw };
       const now = new Date(), hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -142,7 +148,7 @@ export const APPS = [
       const now = list.find(b => b.arrival <= today && today < b.departure), next = list.find(b => b.arrival > today);
       const admin = !!(account.apps && account.apps.rentals && account.apps.rentals.role === 'admin');
       const due = declarationDue(today, (d.declarations || []).filter(x => x.house_id === h.id).map(x => String(x.month).slice(0, 7)));
-      const sub = admin && (due.late || (due.open && +today.slice(8, 10) <= 5)) ? 'Aangifte toeristenbelasting doen' : h.name;
+      const sub = admin && featOn(account, storage, 'rentals', 'decl') && (due.late || (due.open && +today.slice(8, 10) <= 5)) ? 'Aangifte toeristenbelasting doen' : h.name;
       if (now) return { line: `Bezet tot ${short(now.departure)} · ${plural(now.guests, 'persoon', 'personen')}`, sub, today: true };
       if (next) return { line: `Aankomst ${short(next.arrival)} · ${plural(nights(next), 'nacht', 'nachten')}`, sub, today: next.arrival === today };
       return { line: 'Geen boekingen gepland', sub };
@@ -160,7 +166,7 @@ export const APPS = [
       if (!d) return { line: 'Eén lijst voor het hele gezin', sub: '' };
       // zelfde week als het weekmenu in de app: op zondag de week die komt
       const open = (d.items || []).filter(it => !it.checked_at).length, ws = P.weekStart(P.dow(today) === 0 ? P.addDays(today, 1) : today);
-      const menu = (d.menu || []).filter(m => m.week === ws && !m.deleted).length;
+      const menu = featOn(account, storage, 'groceries', 'menu') ? (d.menu || []).filter(m => m.week === ws && !m.deleted).length : 0;
       const sub = menu ? plural(menu, 'gerecht', 'gerechten') + ' op het weekmenu' : '';
       return { line: open ? plural(open, 'boodschap', 'boodschappen') + ' op de lijst' : 'De lijst is leeg', sub };
     },

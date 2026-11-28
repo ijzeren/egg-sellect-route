@@ -42,6 +42,7 @@ Engels, schermteksten in het Nederlands.
 | `shared/theme.css`, `shared/ui.css` | gedeeld thema (licht/donker) en bouwstenen |
 | `shared/family.js` | config, inloggen, gezinnen, passkeys, opslag per app (`family:<app>:<key>`), thema |
 | `hub/app.js` | hub: inloggen, gezin (leden, rollen, apps), weergave, wat is nieuw |
+| `shared/features.js`, `shared/app-settings.js` | functies aan/uit per app: de lijst, en laden/opslaan/schakelaars voor de apps onder de hub |
 | `shared/apps.js` | lijst van apps voor de hub; **een app toevoegen = één item hier + een eigen map** |
 | `shared/releases.js` | versies en release notes (getoond bij "Wat is nieuw") |
 | `shared/kb.js` | kennisbank: handleidingen (Hulp → Kennisbank); bron voor de Assistent |
