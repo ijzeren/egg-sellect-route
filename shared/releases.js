@@ -10,6 +10,13 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.28.0', date: '2026-11-28', title: 'Sport: padel, tennis of iets anders',
+    notes: [
+      { app: 'training', text: 'Nieuw: Sport. Voeg padel, tennis of een andere sport toe. Plan vaste dagen of losse keren op een datum, en vink af wat je gespeeld hebt.', kb: 'sport' },
+      { app: 'agenda', text: 'Je sport staat in de agenda, op vaste dagen en losse keren, met de juiste naam en het juiste icoon.', kb: 'sport' },
+    ],
+  },
+  {
     version: '3.27.0', date: '2026-11-28', title: 'Trainingen afvinken en je inzet',
     notes: [
       { app: 'training', text: 'Vink per trainingsdag af: gedaan, overgeslagen of afgemeld (ziek, vakantie). Tik daarvoor op een dag in de week.', kb: 'afvinken-inzet' },

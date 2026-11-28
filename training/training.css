@@ -143,3 +143,11 @@ details .guide p{color:var(--label)}
 .ring.sm .t{font-size:1.7rem}
 .gcard{text-align:left;margin-top:14px}
 .gcard .cues{margin-bottom:8px}
+
+/* sport toevoegen (v3.28) */
+.sportpick{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.sportpick button{border:0;border-radius:999px;padding:8px 12px;background:var(--cell);color:var(--label);font:inherit;font-size:.92rem;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.sportpick button[aria-pressed="true"]{background:var(--tint);color:var(--on-tint)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
+.icons button{border:0;border-radius:12px;min-height:44px;background:var(--cell);font-size:1.4rem;cursor:pointer}
+.icons button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--tint)}

@@ -8,6 +8,7 @@
 //     log: [ { id, les, d: 'jjjj-mm-dd', bonus, manual?, at: iso-tijd } ],
 //     marks: { 'jjjj-mm-dd': { s: 'skip' | 'off' | '', u: iso-tijd } } }   // overgeslagen / afgemeld per dag (v3.27)
 //   settings.hist: [ { f: 'jjjj-mm-dd', days: [1, 3] } ]                 // welke dagen vanaf wanneer trainingsdagen waren
+//   plans: { 'jjjj-mm-dd': { t: 'HH:MM' | '', on: true | false, u: iso-tijd } }   // losse keren op een datum (sport, v3.28)
 //
 // - Een les is "klaar" zodra er een sessie van in de log staat. Lessen gaan op volgorde; de volgende les is de
 //   eerste die nog niet klaar is.
@@ -39,7 +40,7 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 /* ---------- voortgang ---------- */
 const isTime = v => /^\d{2}:\d{2}$/.test(v || '');
-export function emptyProgress() { return { v: 1, settings: { days: [], u: null }, resetAt: null, log: [], marks: {} }; }
+export function emptyProgress() { return { v: 1, settings: { days: [], u: null }, resetAt: null, log: [], marks: {}, plans: {} }; }
 const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 export const MARKS = ['skip', 'off'];
 
@@ -58,6 +59,8 @@ export function normalize(p) {
   }
   if (Object.keys(times).length) settings.times = times;
   // Circuit (Bio-circuit): eigen lijst toestellen in vaste volgorde.
+  // Sport (v3.28): naam, icoon en duur van deze sport
+  if (s.sport && typeof s.sport === 'object' && s.sport.n) settings.sport = { n: String(s.sport.n).slice(0, 30), i: String(s.sport.i || '').slice(0, 8), min: Math.min(300, Math.max(10, +s.sport.min || 60)) };
   if (Array.isArray(s.stations)) settings.stations = s.stations.filter(x => x && x.id && x.n).map(x => ({ id: String(x.id), n: String(x.n) }));
   // Geschiedenis van de trainingsdagen (v3.27): oplopend op datum, per datum de laatste.
   if (Array.isArray(s.hist)) {
@@ -76,7 +79,16 @@ export function normalize(p) {
       marks[d] = { s: st, u: m.u || '' };
     }
   }
-  return { v: 1, settings, resetAt: p.resetAt || null, log: activeLog(log, p.resetAt), marks };
+  // Losse keren op een datum (sport). Weggehaald = on false, bewaard voor het samenvoegen.
+  const plans = {};
+  if (p.plans && typeof p.plans === 'object') {
+    for (const [d, x] of Object.entries(p.plans)) {
+      if (!isDay(d) || !x || typeof x !== 'object') continue;
+      if (p.resetAt && (x.u || '') <= p.resetAt) continue;
+      plans[d] = { t: isTime(x.t) ? x.t : '', on: x.on !== false, u: x.u || '' };
+    }
+  }
+  return { v: 1, settings, resetAt: p.resetAt || null, log: activeLog(log, p.resetAt), marks, plans };
 }
 const activeLog = (log, resetAt) => (resetAt ? log.filter(x => (x.at || '') > resetAt) : log)
   .slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || '') < (b.at || '') ? -1 : 1));
@@ -145,9 +157,12 @@ export function streak(p, now = today()) {
 // Afgemelde dagen tellen niet als gepland.
 export function thisWeek(p, now = today()) {
   const ws = weekStart(now), we = addDays(ws, 6);
-  let off = 0;
-  for (let d = ws; d <= we; d = addDays(d, 1)) if (isTrainingDay(p, d) && markOn(p, d) === 'off' && !sessionsOn(p, d).length) off++;
-  return { done: new Set(p.log.filter(x => x.d >= ws && x.d <= we).map(x => x.d)).size, planned: Math.max(0, p.settings.days.length - off) };
+  let off = 0, extra = 0;
+  for (let d = ws; d <= we; d = addDays(d, 1)) {
+    if (isTrainingDay(p, d) && markOn(p, d) === 'off' && !sessionsOn(p, d).length) off++;
+    if (planOn(p, d) && !isTrainingDay(p, d) && markOn(p, d) !== 'off') extra++;   // losse keer (sport)
+  }
+  return { done: new Set(p.log.filter(x => x.d >= ws && x.d <= we).map(x => x.d)).size, planned: Math.max(0, p.settings.days.length - off) + extra };
 }
 
 export const bonusCount = p => p.log.filter(x => x.bonus).length;
@@ -192,7 +207,10 @@ export function merge(a, b) {
   const marks = { ...a.marks };
   for (const [d, m] of Object.entries(b.marks)) if (!marks[d] || (m.u || '') > (marks[d].u || '')) marks[d] = m;
   for (const d of Object.keys(marks)) if (resetAt && (marks[d].u || '') <= resetAt) delete marks[d];
-  return { v: 1, settings, resetAt, log: activeLog([...byId.values()], resetAt), marks };
+  const plans = { ...a.plans };
+  for (const [d, x] of Object.entries(b.plans)) if (!plans[d] || (x.u || '') > (plans[d].u || '')) plans[d] = x;
+  for (const d of Object.keys(plans)) if (resetAt && (plans[d].u || '') <= resetAt) delete plans[d];
+  return { v: 1, settings, resetAt, log: activeLog([...byId.values()], resetAt), marks, plans };
 }
 
 export const same = (a, b) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
@@ -208,8 +226,23 @@ export function histOf(p) {
   const f = [firstLog, set].filter(Boolean).sort()[0] || today();
   return [{ f, days: s.days }];
 }
-// Was d (volgens de dagen die toen golden) een trainingsdag?
+// Losse keer op een datum (sport): { t, on, u } of null.
+export const planOn = (p, d) => { const x = (p.plans || {})[d]; return x && x.on !== false ? x : null; };
+export function setPlan(p, d, t = '', on = true) {
+  p.plans = { ...(p.plans || {}), [d]: { t: isTime(t) ? t : '', on: !!on, u: new Date().toISOString() } };
+}
+// Komende losse keren vanaf `from` (oplopend): [{ d, t }]
+export const plansFrom = (p, from = today()) => Object.entries(p.plans || {}).filter(([d, x]) => d >= from && x.on !== false).map(([d, x]) => ({ d, t: x.t || '' })).sort((a, b) => (a.d < b.d ? -1 : 1));
+// Starttijd op een datum: die van de losse keer, anders die van de vaste dag.
+export const timeOnDate = (p, d) => (planOn(p, d) || {}).t || timeOn(p, dow(d));
+// Eerstvolgende geplande dag (vaste dag of losse keer) vanaf `from`, binnen `horizon` dagen; null als er niets is.
+export function nextPlannedDay(p, from = today(), horizon = 120) {
+  for (let i = 0; i < horizon; i++) { const d = addDays(from, i); if (plannedOn(p, d) && markOn(p, d) !== 'off') return d; }
+  return null;
+}
+// Was d (volgens de dagen die toen golden) een trainingsdag, of een losse keer?
 export function plannedOn(p, d) {
+  if (planOn(p, d)) return true;
   let cur = null;
   for (const h of histOf(p)) if (h.f <= d) cur = h; else break;
   return !!cur && cur.days.includes(dow(d));
@@ -280,6 +313,18 @@ export function circuitStatus(p, now = today()) {
   return { line: `Volgende training ${fmtShort(next)}`, sub, bonus: true };
 }
 
+// Sport (Padel): vaste dagen en losse keren.
+export function sportStatus(p, now = today()) {
+  const n = sessionCount(p), w = thisWeek(p, now);
+  const sub = `${n} keer gespeeld${w.done || w.planned ? ` · deze week ${w.done}${w.planned ? ` van ${w.planned}` : ''}` : ''}`;
+  const playedToday = sessionsOn(p, now).length > 0, next = nextPlannedDay(p, playedToday ? addDays(now, 1) : now);
+  const at = d => { const t = timeOnDate(p, d); return t ? ` · ${t}` : ''; };
+  if (!next && !playedToday) return { line: 'Plan een vaste dag of een losse keer', sub: n ? sub : '' };
+  if (next === now) return { line: `Vandaag${at(now)}`, sub, today: true };
+  if (playedToday) return { line: `Vandaag gespeeld${next ? ` · volgende ${fmtShort(next)}` : ''}`, sub };
+  return { line: `Volgende keer ${fmtShort(next)}${at(next)}`, sub };
+}
+
 // Korte status voor de tegel op het startscherm en de kop van de app.
 export function status(p, total, now = today()) {
   const n = doneCount(p, total), les = nextLesson(p, total);
@@ -295,6 +340,7 @@ export function status(p, total, now = today()) {
 /* ---------- welk programma openen? ---------- */
 // Eerstvolgende geplande training van een programma (vandaag als die nog moet), of null (geen dagen / programma klaar).
 export function nextPlanned(p, kind, total, now = today()) {
+  if (kind === 'sport') return nextPlannedDay(p, sessionsOn(p, now).length ? addDays(now, 1) : now);
   if (!hasSchedule(p)) return null;
   if (kind === 'circuit') return nextCircuitDay(p, now);
   const s = schedule(p, total, now)[0];

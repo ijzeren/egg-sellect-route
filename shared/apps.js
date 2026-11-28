@@ -59,6 +59,16 @@ export const APPS = [
       const mine = t => t && !t.deleted && (!account || !account.teamId || (t.participants || []).includes(account.userId));
       const list = [];
       for (const pg of PROGRAMS) {
+        // Sport (v3.28): elke sport is een eigen training; die tellen allemaal mee
+        if (pg.kind === 'sport') {
+          for (const t of Object.values(tracks).filter(x => x && x.program === pg.id && mine(x))) {
+            const d = P.normalize(t.data), n = (d.settings.sport && d.settings.sport.n) || pg.name;
+            if (!d.log.length && !d.settings.days.length && !P.plansFrom(d, today).length) continue;
+            const s = P.sportStatus(d, today);
+            list.push({ ...s, line: `${n}: ${s.line}` });
+          }
+          continue;
+        }
         const t = tracks[storage.get('training', `${scope}:active:${pg.id}`)];
         if (!mine(t)) continue;
         const d = P.normalize(t.data);

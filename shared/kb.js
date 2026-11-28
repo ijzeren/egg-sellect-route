@@ -72,6 +72,26 @@ Bijvoorbeeld in Egg-sellent: <b>beheerder</b> (instellingen en bestellen) of <b>
 Andere gezinnen zien nooit je vraag zelf.</p>`,
   },
   {
+    slug: 'sport', app: 'training', title: 'Sport: padel, tennis of iets anders', updated: '2026-11-28', version: '3.28.0',
+    body: `<p>Naast de trainingen houd je in <b>Training</b> ook je sport bij: padel, tennis, hardlopen of iets anders. Het is geen training met lessen, maar je plant het, vinkt het af en het staat in de agenda.</p>
+<h3>Sport toevoegen</h3>
+<ol><li>Open Training en tik op <b>Sport toevoegen</b>.</li>
+<li>Kies een sport (Padel, Tennis, Hardlopen, …) of typ een eigen naam. Kies een icoon en hoe lang het meestal duurt.</li>
+<li>Tik op <b>Toevoegen</b>. Elke sport krijgt een eigen regel in Training.</li></ol>
+<h3>Plannen</h3>
+<ul><li><b>Vaste dagen</b>: speel je elke week op dezelfde dag, kies die dag en eventueel een starttijd.</li>
+<li><b>Losse keren</b>: speel je een keer op een andere dag, plan dan een datum en tijd onder <b>Losse keren</b>. Die komt ook in de agenda.</li>
+<li>Vaste dagen zijn niet verplicht. Alleen losse keren kan ook.</li></ul>
+<h3>Afvinken</h3>
+<ul><li>Op een geplande dag tik je op <b>Gespeeld</b>, of op <b>Anders…</b> voor overgeslagen of afgemeld.</li>
+<li>Een keer gespeeld zonder plan, bijvoorbeeld een keer tennis? Tik op <b>Vandaag gespeeld</b>. Dat telt als extra keer.</li>
+<li>Je inzet zie je onder <b>Inzet</b>, net als bij de trainingen. Zie ook <a href="?article=afvinken-inzet">Trainingen afvinken en je inzet</a>.</li></ul>
+<h3>Samen</h3>
+<ul><li>Speel je samen, zet de ander dan bij <b>Wie doen er mee?</b>. De sport staat dan in ieders agenda en het afvinken geldt voor jullie allebei.</li>
+<li>Naam, icoon en duur wijzig je bij <b>Naam, icoon en duur</b>; daar kun je de sport ook verwijderen.</li>
+<li>Een beheerder kan Sport uitzetten bij Training → Instellingen → Functies.</li></ul>`,
+  },
+  {
     slug: 'afvinken-inzet', app: 'training', title: 'Trainingen afvinken en je inzet', updated: '2026-11-28', version: '3.27.0',
     body: `<p>Per trainingsdag houd je bij hoe het ging: <b>gedaan</b>, <b>overgeslagen</b> of <b>afgemeld</b>. Zo zie je hoe trouw je traint, ook als je zonder de app traint.</p>
 <h3>Afvinken</h3>

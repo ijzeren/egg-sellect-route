@@ -188,3 +188,43 @@ test('samenvoegen: per dag de nieuwste markering, ook een wissing; reset wist ma
   const c = P.normalize({ ...a, resetAt: '2100-01-01T00:00:00Z' });
   assert.deepEqual(c.marks, {});
 });
+
+/* ---------- sport: Padel met vaste dagen en losse keren (v3.28) ---------- */
+test('padel: losse keer telt als gepland, met eigen tijd; weghalen en samenvoegen', () => {
+  const p = prog([2]);                     // vast op dinsdag
+  P.setPlan(p, ZA, '10:00');               // losse keer zaterdag
+  assert.equal(P.plannedOn(p, ZA), true);
+  assert.equal(P.timeOnDate(p, ZA), '10:00');
+  assert.equal(P.dayState(p, ZA, ZA), 'today');
+  assert.deepEqual(P.thisWeek(p, ZA), { done: 0, planned: 2 }, 'dinsdag + losse keer');
+  assert.equal(P.nextPlannedDay(p, VR), ZA);
+  assert.deepEqual(P.plansFrom(p, MA), [{ d: ZA, t: '10:00' }]);
+  P.record(p, 1, ZA, true);
+  assert.equal(P.dayState(p, ZA, ZA), 'done');
+  const other = P.normalize(JSON.parse(JSON.stringify(p)));
+  P.setPlan(p, ZA, '', false); p.plans[ZA].u = '2099-01-01T00:00:00Z';   // weggehaald op deze telefoon, later
+  assert.equal(P.plannedOn(P.merge(other, p), ZA), false, 'weghalen wint als nieuwste');
+  assert.equal(P.dayState(P.merge(other, p), ZA, ZA), 'bonus', 'gespeeld zonder plan = extra keer');
+});
+
+test('padel: status zonder vaste dagen, alleen losse keren', () => {
+  const p = P.emptyProgress();
+  assert.equal(P.sportStatus(p, MA).line, 'Plan een vaste dag of een losse keer');
+  P.setPlan(p, DO, '20:00');
+  assert.equal(P.sportStatus(p, MA).line, 'Volgende keer do 26 nov · 20:00');
+  assert.equal(P.sportStatus(p, DO).line, 'Vandaag · 20:00');
+  assert.equal(P.sportStatus(p, DO).today, true);
+  P.record(p, 1, DO, true);
+  assert.match(P.sportStatus(p, DO).line, /^Vandaag gespeeld/);
+  assert.equal(P.nextPlanned(p, 'sport', 0, MA), DO);
+});
+
+test('sport: naam, icoon en duur blijven bewaard en worden opgeschoond', async () => {
+  const SP = await import('../training/sports/sport/index.js');
+  assert.deepEqual(SP.cleanSport({ n: '  Squash  ', i: '🏸', min: '45' }), { n: 'Squash', i: '🏸', min: 45 });
+  assert.equal(SP.cleanSport({ n: '   ' }), null);
+  assert.equal(SP.cleanSport({ n: 'X', min: 2000 }).min, 300);
+  const p = P.normalize({ settings: { days: [], sport: { n: 'Tennis', i: '🎾', min: 60 } } });
+  assert.deepEqual(SP.sportOf(p), { n: 'Tennis', i: '🎾', min: 60 });
+  assert.deepEqual(SP.sportOf(P.emptyProgress()), { n: 'Sport', i: '🏅', min: 60 });
+});

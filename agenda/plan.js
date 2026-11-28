@@ -174,14 +174,26 @@ export function externalItems({ eggs = false, walkDays = [], walkStart = {}, wal
   for (const t of tracks) {
     if (!t || t.deleted) continue;
     const s = (t.data && t.data.settings) || {}, days = Array.isArray(s.days) ? s.days : [];
-    if (!days.length) continue;
-    const p = programs.find(x => x.id === t.program), pids = pidsOf(t.participants);
+    // losse keren op een datum (sport, v3.28): { 'jjjj-mm-dd': { t, on, u } }
+    const reset = (t.data && t.data.resetAt) || '';
+    const plans = Object.entries((t.data && t.data.plans) || {}).filter(([d, x]) => x && x.on !== false && /^\d{4}-\d{2}-\d{2}$/.test(d) && (!reset || (x.u || '') > reset));
+    if (!days.length && !plans.length) continue;
+    const pg = programs.find(x => x.id === t.program), pids = pidsOf(t.participants);
+    // Sport (v3.28): naam, icoon en duur per sport in settings.sport
+    const sp = s.sport && s.sport.n ? s.sport : null;
+    const p = pg ? { ...pg, name: sp ? sp.n : pg.name, icon: sp && sp.i ? sp.i : pg.icon, minutes: sp && sp.min ? sp.min : pg.minutes } : null;
     const { state, from } = trainingState(t.data);
     // starttijd per trainingsdag (settings.times); oude instellingen: één tijd (settings.time) voor alle dagen
     for (const d of days) {
       const t0 = s.times && typeof s.times === 'object' ? s.times[d] : s.time, start = isTime(t0) ? t0 : '';
       out.push({ ...base, id: `ext:training:${t.id}:${d}`, ext: { app: 'training', href: `../training/?program=${encodeURIComponent(t.program)}`, track: t.id, uids: t.participants || [], state },
-        kind: 'sport', icon: '🧘', title: p ? p.name : 'Training', person_ids: pids, start, end: start && p && p.minutes ? plusMin(start, p.minutes) : '', days: [d], from });
+        kind: 'sport', icon: (p && p.icon) || '🧘', title: p ? p.name : 'Training', person_ids: pids, start, end: start && p && p.minutes ? plusMin(start, p.minutes) : '', days: [d], from });
+    }
+    for (const [d, x] of plans) {
+      if (days.includes(dow(d))) continue;   // valt al op een vaste dag
+      const start = isTime(x.t) ? x.t : '';
+      out.push({ ...base, id: `ext:training:${t.id}:x:${d}`, ext: { app: 'training', href: `../training/?program=${encodeURIComponent(t.program)}`, track: t.id, uids: t.participants || [], state },
+        kind: 'sport', icon: (p && p.icon) || '🧘', title: p ? p.name : 'Training', person_ids: pids, start, end: start && p && p.minutes ? plusMin(start, p.minutes) : '', date: d });
     }
   }
   return out;

@@ -20,6 +20,7 @@
     { app: 'eggs', id: 'sumup', name: 'Afrekenen met SumUp', about: 'Wie wil, zet het daarna op de eigen telefoon aan bij Afrekenen met SumUp.', def: 'on' },
     { app: 'training', id: 'health', name: 'Gezondheid', about: 'Gewicht en stappen van de iPhone, alleen met toestemming van ieder zelf.', def: 'on' },
     { app: 'training', id: 'checkin', name: 'Afvinken en inzet', about: 'Per trainingsdag afvinken: gedaan, overgeslagen of afgemeld. Met een overzicht van je inzet, ook in de Agenda.', def: 'on' },
+    { app: 'training', id: 'sports', name: 'Sport', about: 'Padel, tennis of een andere sport: vaste dagen en losse keren, met afvinken en in de agenda.', def: 'on' },
     { app: 'training', id: 'voice', name: 'Stem bij Pilates', about: 'Tijdens een Pilates-les leest een stem de oefeningen voor. Ieder zet de stem zelf aan of uit.', def: 'on' },
     { app: 'recipes', id: 'import', name: 'Gerechten importeren', about: 'Recepten in één keer inlezen uit een bestand of tekst.', def: 'on' },
     { app: 'recipes', id: 'health', name: 'Gezondheidsscore', about: 'Een cijfer en uitleg per gerecht van de Assistent, sorteren en filteren op gezond.', def: 'on' },

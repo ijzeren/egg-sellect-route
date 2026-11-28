@@ -101,3 +101,17 @@ test('training in de agenda: stand per dag uit Training (gedaan, overgeslagen, a
   // reset: wat ervoor was telt niet
   assert.deepEqual(trainingState({ ...data, resetAt: '2026-11-24T00:00:00Z' }).state, { '2026-11-25': 'off' });
 });
+
+test('sport in de agenda (padel): vaste dag en losse keer met eigen naam, tijd, duur en icoon', () => {
+  const padel = [{ id: 'sport', name: 'Sport', minutes: 60, icon: '🏅' }];
+  const data = { settings: { days: [2], times: { 2: '19:00' }, hist: [{ f: '2026-11-01', days: [2] }], sport: { n: 'Padel', i: '🎾', min: 90 } },
+    plans: { '2026-11-28': { t: '10:00', on: true, u: '2026-11-20T10:00:00Z' }, '2026-11-24': { t: '08:00', on: true, u: 'a' }, '2026-11-26': { t: '', on: false, u: 'b' } } };
+  const ext = externalItems({ tracks: [{ id: 'pd', program: 'sport', participants: ['u-marien'], data }], programs: padel, people });
+  const za = dayItems(ext, '2026-11-28', 'p-marien');
+  assert.equal(za.length, 1); assert.equal(za[0].icon, '🎾'); assert.equal(za[0].title, 'Padel'); assert.equal(za[0].start, '10:00'); assert.equal(za[0].end, '11:30');
+  assert.equal(dayItems(ext, '2026-11-24', 'p-marien').length, 1, 'losse keer op een vaste dag: niet dubbel');
+  assert.equal(dayItems(ext, '2026-11-26', 'p-marien').length, 0, 'weggehaalde losse keer');
+  // alleen losse keren, geen vaste dagen
+  const only = externalItems({ tracks: [{ id: 'tn', program: 'sport', participants: ['u-marien'], data: { settings: { days: [], sport: { n: 'Tennis', i: '🎾', min: 60 } }, plans: { '2026-12-05': { t: '14:00', on: true, u: 'c' } } } }], programs: padel, people });
+  assert.equal(only.length, 1, 'een keer tennis'); assert.equal(only[0].date, '2026-12-05'); assert.equal(only[0].title, 'Tennis'); assert.equal(only[0].end, '15:00');
+});
