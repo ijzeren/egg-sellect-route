@@ -248,7 +248,7 @@ async function healthAct(a) {
 
 /* ---------- scherm ---------- */
 const $ = s => document.querySelector(s);
-let view = 'programs', cur = 1, S = null, timer = null, AC = null, muted = false, confirmBox = '', pick = null, pickTimes = {}, lastDone = null;
+let view = 'programs', checkDay = null, cur = 1, S = null, timer = null, AC = null, muted = false, confirmBox = '', pick = null, pickTimes = {}, lastDone = null;
 
 const navBar = (left, title = '') => `<header class="nav" id="nav"><div class="nav-l">${left || ''}</div><div class="nav-t">${title}</div><div class="nav-r"></div></header>`;
 const hubLink = () => `<a class="nb back" href="../" aria-label="Naar alle apps">${ICON_BACK}<span>Apps</span></a>`;
@@ -290,6 +290,7 @@ function render() {
   if (!canUse('training')) { a.innerHTML = navBar(hubLink()) + '<main>' + lt('Training', esc(me.teamName)) + '<div class="card"><p>Training staat niet aan voor jou in dit gezin. Een beheerder kan de app aanzetten bij <b>Gezin → Apps</b> in het startscherm.</p><a class="btn" href="../?view=family">Naar gezin</a></div></main>'; return; }
   const c = isCircuit();
   if (view === 'health' && !feat('health')) view = 'programs';
+  if (view === 'check' && (!feat('checkin') || !checkDay)) view = PROGRAM ? 'home' : 'programs';
   if (view === 'settings') a.innerHTML = settingsView();
   else if (view === 'health') a.innerHTML = healthView();
   else if (view === 'programs' || !PROGRAM) a.innerHTML = programsView();
@@ -300,6 +301,7 @@ function render() {
   else if (view === 'day') a.innerHTML = c ? circuitDay() : dayView();
   else if (view === 'session') { a.innerHTML = c ? circuitSessionView() : sessionView(); updateSession(); }
   else if (view === 'done') a.innerHTML = c ? circuitDone() : doneView();
+  else if (view === 'check') a.innerHTML = checkView();
   window.scrollTo(0, 0);
   onScroll();
   animateFigures(id => FIG[id]);
@@ -333,16 +335,63 @@ function stats() {
   <div class="stat"><b>${prog.log.length * PROGRAM.minutes}</b><span>minuten</span></div></div>`;
 }
 
+// Met Afvinken (functie checkin) is elke dag een knop: tik om af te vinken, over te slaan of af te melden.
+const STATE_TXT = { done: 'gedaan', bonus: 'bonustraining', skip: 'overgeslagen', off: 'afgemeld', missed: 'nog afvinken', today: 'vandaag', planned: 'gepland' };
 function weekStrip() {
-  const t = P.today(), ws = P.weekStart(t);
+  const t = P.today(), ws = P.weekStart(t), ck = feat('checkin');
   let h = '<div class="week" aria-label="Deze week">';
   for (let i = 0; i < 7; i++) {
-    const d = P.addDays(ws, i), s = P.sessionsOn(prog, d), train = P.isTrainingDay(prog, d);
-    const cls = [train ? 'train' : '', s.length ? (s.some(x => !x.bonus) ? 'done' : 'bonus') : '', d === t ? 'today' : ''].join(' ');
-    const lbl = `${P.DAYNAMES[P.dow(d)]}${train ? ', trainingsdag' : ''}${s.length ? ', getraind' : ''}`;
-    h += `<div class="wd ${cls}" aria-label="${lbl}">${P.DSH[P.dow(d)]}<b>${P.pd(d).getDate()}</b><span class="dot"></span></div>`;
+    const d = P.addDays(ws, i), s = P.sessionsOn(prog, d), train = P.isTrainingDay(prog, d), st = ck ? P.dayState(prog, d, t) : '';
+    const cls = [train ? 'train' : '', s.length ? (s.some(x => !x.bonus) ? 'done' : 'bonus') : '', ck && ['skip', 'off', 'missed'].includes(st) ? st : '', d === t ? 'today' : ''].join(' ');
+    const lbl = `${P.DAYNAMES[P.dow(d)]}${train ? ', trainingsdag' : ''}${s.length ? ', getraind' : st && STATE_TXT[st] ? ', ' + STATE_TXT[st] : ''}`;
+    const inner = `${P.DSH[P.dow(d)]}<b>${P.pd(d).getDate()}</b><span class="dot"></span>`;
+    h += ck ? `<button class="wd ${cls}" data-a="check" data-d="${d}" aria-label="${lbl}">${inner}</button>` : `<div class="wd ${cls}" aria-label="${lbl}">${inner}</div>`;
   }
   return h + '</div>';
+}
+
+// Inzet: deze maand, de laatste 8 weken en wat nog afgevinkt moet worden.
+function effortSection() {
+  if (!feat('checkin') || !P.hasSchedule(prog)) return '';
+  const t = P.today(), m = P.effort(prog, P.monthStart(t), t, t), weeks = P.effortWeeks(prog, 8, t), open = P.toCheck(prog, 14, t);
+  const max = Math.max(1, ...weeks.map(w => w.planned + w.bonus));
+  const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  let h = `<section class="sec"><h2 class="sec-h">Inzet</h2>`;
+  if (open.length) h += `<div class="grp">${open.slice(0, 5).map(d => `<button class="cell" data-a="check" data-d="${d}"><span class="tx"><span class="tt">${P.fmtShort(d)}</span><span class="st">Nog afvinken: gedaan, overgeslagen of afgemeld?</span></span>${ICON_CHEV}</button>`).join('')}</div><div style="height:10px"></div>`;
+  h += `<div class="card effort"><div class="eh"><b>${m.pct == null ? '–' : m.pct + '%'}</b><span>${MONTHS[+t.slice(5, 7) - 1]}: ${m.done} van ${m.planned - m.off} gedaan${m.bonus ? ` · ${m.bonus} bonus` : ''}</span></div>`;
+  h += `<div class="ebars" aria-label="Gedaan per week, laatste 8 weken">${weeks.map(w => `<div class="eb" title="week van ${P.fmtShort(w.ws)}: ${w.done} van ${w.planned - w.off}"><i class="ok" style="height:${Math.round(w.done / max * 100)}%"></i><i class="bo" style="height:${Math.round(w.bonus / max * 100)}%"></i><i class="no" style="height:${Math.round((w.skip + w.missed) / max * 100)}%"></i></div>`).join('')}</div>`;
+  h += `<div class="elg"><span><i class="ok"></i>gedaan</span><span><i class="bo"></i>bonus</span><span><i class="no"></i>overgeslagen of gemist</span></div>`;
+  const parts = [m.skip && `${m.skip} overgeslagen`, m.missed && `${m.missed} niet afgevinkt`, m.off && `${m.off} afgemeld`].filter(Boolean);
+  if (parts.length) h += `<p class="muted small" style="margin-top:8px">Deze maand: ${parts.join(' · ')}.</p>`;
+  return h + `</div><p class="sec-f">Afgemeld (ziek, vakantie) telt niet mee. Tik op een dag in de week om af te vinken.</p></section>`;
+}
+
+// Afvinken voor één dag
+function checkView() {
+  const d = checkDay, t = P.today(), st = P.dayState(prog, d, t), time = P.timeOn(prog, P.dow(d)), past = d <= t;
+  const title = `${P.DAYNAMES[P.dow(d)]} ${P.fmtShort(d).split(' ').slice(1).join(' ')}`;
+  let h = navBar(backTo('home', 'Overzicht')) + '<main>' + lt(title.charAt(0).toUpperCase() + title.slice(1), `${esc(PROGRAM.name)}${time && P.plannedOn(prog, d) ? ' · ' + time : ''}${FAMILY ? ' · ' + esc(trackName(track())) : ''}`);
+  const badge = { done: '✓ Gedaan', bonus: '⭐ Bonustraining', skip: 'Overgeslagen', off: 'Afgemeld', missed: 'Nog niet afgevinkt', today: 'Vandaag', planned: 'Gepland' }[st] || 'Geen trainingsdag';
+  h += `<div class="card"><span class="badge${st === 'skip' || st === 'missed' ? ' bonus' : st === 'off' ? ' rest' : ''}">${badge}</span>`;
+  if (st === 'done' || st === 'bonus') {
+    const s = P.sessionsOn(prog, d);
+    h += `<p class="muted small" style="margin-top:8px">${s.length === 1 ? 'Eén training' : s.length + ' trainingen'} op deze dag${s.some(x => x.manual) ? ', afgevinkt zonder de app' : ''}. Een training die is afgevinkt kun je niet terugdraaien.</p></div>`;
+    return h + '</main>';
+  }
+  h += `<div class="ckbtns">`;
+  if (past) h += `<button class="btn" data-a="ckdone">Gedaan</button>`;
+  if (past && st !== 'skip') h += `<button class="btn sec" data-a="ckmark" data-s="skip">Overgeslagen</button>`;
+  if (st !== 'off') h += `<button class="btn sec" data-a="ckmark" data-s="off">Afgemeld <span class="muted small">(ziek, vakantie)</span></button>`;
+  if (st === 'skip' || st === 'off') h += `<button class="btn plain" data-a="ckmark" data-s="">Wissen</button>`;
+  h += `</div>`;
+  if (d === t && P.plannedOn(prog, d)) h += `<p class="muted small" style="margin-top:10px">Nog trainen? <button class="lnk" data-a="open" data-n="${isCircuit() ? 0 : P.nextLesson(prog, TOTAL) || 1}">Bekijk &amp; start</button></p>`;
+  h += `</div><p class="sec-f">${past ? 'Gedaan zonder de app telt gewoon mee.' : 'Vooruit kun je alleen afmelden, bijvoorbeeld voor een vakantie.'} Afgemeld telt niet mee voor je inzet en breekt je reeks niet; overgeslagen wel.</p>`;
+  return h + '</main>';
+}
+function recordOn(d) {
+  lastDone = P.record(prog, isCircuit() ? P.nextSessionNo(prog) : (P.nextLesson(prog, TOTAL) || TOTAL), d, true);
+  if (P.markOn(prog, d)) P.setMark(prog, d, '');
+  save();
 }
 
 function nextCard() {
@@ -367,7 +416,7 @@ function home() {
   const nl = P.nextLesson(prog, TOTAL), done = P.doneMap(prog);
   const planned = Object.fromEntries(P.schedule(prog, TOTAL).map(x => [x.les, x.d]));
   let h = navBar(backTo('programs', 'Training')) + '<main>' + lt(PROGRAM.name, `Training · ${PROGRAM.sport}${FAMILY ? ' · ' + esc(trackName(track())) : ''}`);
-  h += nextCard() + weekStrip() + stats();
+  h += nextCard() + weekStrip() + stats() + effortSection();
   WEEKS.forEach((w, wi) => {
     const ls = DAYS.map((d, i) => [d, i + 1]).filter(x => x[0].w === wi);
     h += `<div class="blk"><b>Blok ${wi + 1} · ${blockName(wi)}</b><span>${ls.filter(x => done[x[1]]).length}/${ls.length}</span></div><div class="blk-i">${w.i}</div><div class="grid">`;
@@ -532,7 +581,7 @@ function circuitCard() {
 function circuitHome() {
   const last = P.lastWeights(prog), recent = prog.log.slice(-5).reverse();
   let h = navBar(backTo('programs', 'Training')) + '<main>' + lt(PROGRAM.name, `Training · ${PROGRAM.sport}${FAMILY ? ' · ' + esc(trackName(track())) : ''}`);
-  h += circuitCard() + weekStrip() + circuitStats();
+  h += circuitCard() + weekStrip() + circuitStats() + effortSection();
   h += `<section class="sec"><h2 class="sec-h">Toestellen en gewicht</h2><div class="grp">${stations().map((st, i) => `<div class="cell"><span class="tx"><span class="tt">${i + 1}. ${esc(st.n)}</span>${BIO.stationInfo(st.id) ? `<span class="st">${esc(BIO.stationInfo(st.id).g)}</span>` : ''}</span><span class="tr">${last[st.id] ? kg(last[st.id].w) : '–'}</span></div>`).join('')}</div>
   <p class="sec-f">Het gewicht dat je het laatst noteerde. Dat doe je na elke training.</p></section>`;
   if (recent.length) h += `<section class="sec"><h2 class="sec-h">Laatste trainingen</h2><div class="grp">${recent.map(x => `<div class="cell"><span class="tx"><span class="tt">${P.fmtShort(x.d)}</span><span class="st">${x.bonus ? 'Bonustraining' : 'Trainingsdag'}${x.manual ? ' · zonder de app' : ''}</span></span><span class="tr">${Object.values(x.w || {}).filter(v => v !== '').length ? '✓ gewichten' : ''}</span></div>`).join('')}</div></section>`;
@@ -727,6 +776,9 @@ document.addEventListener('click', ev => {
   }
   else if (a === 'start') startSession();
   else if (a === 'mark') { complete(true); view = isCircuit() ? 'done' : 'home'; render(); }
+  else if (a === 'check') { checkDay = b.dataset.d; view = 'check'; render(); }
+  else if (a === 'ckdone') { recordOn(checkDay); view = isCircuit() ? 'done' : 'home'; render(); }
+  else if (a === 'ckmark') { P.setMark(prog, checkDay, b.dataset.s); save(); view = 'home'; render(); }
   else if (a === 'stations') { view = 'stations'; render(); }
   else if (a === 'st-up' || a === 'st-del' || a === 'st-reset' || a === 'st-add') editStations(a, b);
   else if (a === 'saveweights') saveWeights();
@@ -748,8 +800,15 @@ document.addEventListener('click', ev => {
 // anders het laatst gebruikte. Doe je nergens aan mee, dan de keuze uit de programma's.
 function startProgram() {
   // uit de Agenda: ?program=pilates30 opent dat programma
-  const want = new URLSearchParams(location.search).get('program');
-  if (want && PROGRAMS.some(pg => pg.id === want)) { openProgram(want); view = P.hasSchedule(prog) ? 'home' : 'days'; history.replaceState(null, '', location.pathname); return; }
+  // ?program=biocircuit&track=<id>&day=2026-11-23 opent het afvinken van die training op die dag
+  const q = new URLSearchParams(location.search), want = q.get('program'), wantTrack = q.get('track'), wantDay = q.get('day');
+  if (want && PROGRAMS.some(pg => pg.id === want)) {
+    openProgram(want);
+    if (wantTrack && wantTrack !== activeId && mine().some(t => t.id === wantTrack)) switchTrack(wantTrack);
+    view = P.hasSchedule(prog) ? 'home' : 'days';
+    if (wantDay && /^\d{4}-\d{2}-\d{2}$/.test(wantDay) && P.hasSchedule(prog)) { checkDay = wantDay; view = 'check'; }
+    history.replaceState(null, '', location.pathname); return;
+  }
   const entries = PROGRAMS.map(pg => { const t = activeOf(pg.id); return t && !isEmpty(t) ? { id: pg.id, kind: pg.kind, total: pg.total || 0, data: t.data } : null; });
   const id = P.pickProgram(entries, storage.get(APP, PKEY));
   if (id) { openProgram(id); view = P.hasSchedule(prog) ? 'home' : 'days'; }

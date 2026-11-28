@@ -5,7 +5,7 @@ import * as P from '../training/program.js';
 
 // 2026-11-23 is een maandag.
 const MA = '2026-11-23', DI = '2026-11-24', WO = '2026-11-25', DO = '2026-11-26', VR = '2026-11-27', ZA = '2026-11-28';
-const prog = days => { const p = P.emptyProgress(); P.setDays(p, days); return p; };
+const prog = days => { const p = P.emptyProgress(); P.setDays(p, days, undefined, '2026-11-01'); return p; };  // dagen gekozen vóór de testweek
 
 test('zonder trainingsdagen: geen planning, wel status', () => {
   const p = P.emptyProgress();
@@ -125,3 +125,66 @@ test('starttijd per trainingsdag: bewaard, opgeschoond en weg te halen', () => {
   assert.deepEqual(P.normalize({ settings: { days: [1], times: { 1: '07:00', 2: '08:00' } } }).settings.times, { 1: '07:00' }, 'alleen tijden van trainingsdagen');
 });
 
+
+/* ---------- afvinken en inzet (v3.27) ---------- */
+test('stand per dag: gedaan, bonus, overgeslagen, afgemeld, niet afgevinkt, vandaag en gepland', () => {
+  const p = prog([1, 3, 5]);   // ma, wo, vr
+  P.record(p, 1, MA); P.record(p, 2, DI); P.setMark(p, WO, 'skip');
+  assert.equal(P.dayState(p, MA, ZA), 'done');
+  assert.equal(P.dayState(p, DI, ZA), 'bonus');
+  assert.equal(P.dayState(p, WO, ZA), 'skip');
+  assert.equal(P.dayState(p, VR, ZA), 'missed');
+  assert.equal(P.dayState(p, ZA, ZA), '', 'zaterdag is geen trainingsdag');
+  assert.equal(P.dayState(p, VR, VR), 'today', 'vandaag is nooit gemist');
+  assert.equal(P.dayState(p, '2026-11-30', ZA), 'planned');
+  P.setMark(p, '2026-11-30', 'off');
+  assert.equal(P.dayState(p, '2026-11-30', ZA), 'off', 'vooruit afmelden (vakantie) mag');
+  P.setMark(p, WO, '');
+  assert.equal(P.dayState(p, WO, ZA), 'missed', 'markering gewist');
+});
+
+test('gepland volgt de dagen die toen golden', () => {
+  const p = prog([1, 3]);
+  P.setDays(p, [2, 4], undefined, WO);            // vanaf woensdag di en do
+  assert.equal(P.plannedOn(p, MA), true);
+  assert.equal(P.plannedOn(p, WO), false, 'woensdag hoort niet meer bij het nieuwe schema');
+  assert.equal(P.plannedOn(p, DO), true);
+  assert.equal(P.plannedOn(p, '2026-10-26'), false, 'vóór het kiezen van dagen niets gepland');
+  // oude gegevens zonder geschiedenis: vanaf de eerste training
+  const old = P.normalize({ settings: { days: [1], u: '2026-11-20T10:00:00Z' }, log: [{ id: 'a', les: 1, d: '2026-11-16', at: 'x' }] });
+  assert.equal(P.plannedOn(old, '2026-11-16'), true); assert.equal(P.plannedOn(old, '2026-11-09'), false);
+});
+
+test('afmelden breekt de reeks niet, overslaan wel; afgemeld telt niet als gepland deze week', () => {
+  const p = prog([1, 3, 5]);
+  P.record(p, 1, MA); P.setMark(p, WO, 'off'); P.record(p, 2, VR);
+  assert.equal(P.streak(p, ZA), 2);
+  assert.deepEqual(P.thisWeek(p, ZA), { done: 2, planned: 2 });
+  P.setMark(p, WO, 'skip');
+  assert.equal(P.streak(p, ZA), 1);
+});
+
+test('inzet: percentage zonder afgemelde dagen, vandaag pas als hij is afgevinkt', () => {
+  const p = prog([1, 3, 5]);
+  P.record(p, 1, MA); P.setMark(p, WO, 'off');
+  let e = P.effort(p, MA, '2026-11-29', VR);
+  assert.deepEqual({ ...e }, { planned: 2, done: 1, skip: 0, off: 1, missed: 0, bonus: 0, pct: 100 }, 'vrijdag (vandaag) telt nog niet');
+  P.record(p, 2, ZA);
+  e = P.effort(p, MA, '2026-11-29', '2026-11-29');
+  assert.deepEqual({ ...e }, { planned: 3, done: 1, skip: 0, off: 1, missed: 1, bonus: 1, pct: 50 });
+  assert.deepEqual(P.toCheck(p, 6, '2026-11-29'), [VR]); assert.equal(P.toCheck(p, 14, '2026-11-29')[1], '2026-11-20', 'nieuwste eerst, ook de week ervoor');
+  const w = P.effortWeeks(p, 2, '2026-11-29');
+  assert.equal(w.length, 2); assert.equal(w[1].ws, MA); assert.equal(w[1].done, 1); assert.equal(w[0].planned, 3);
+});
+
+test('samenvoegen: per dag de nieuwste markering, ook een wissing; reset wist markeringen', () => {
+  const a = prog([1, 3]), b = P.normalize(JSON.parse(JSON.stringify(a)));
+  P.setMark(a, MA, 'skip');
+  b.marks[MA] = { s: 'off', u: '2099-01-01T00:00:00Z' };
+  assert.equal(P.markOn(P.merge(a, b), MA), 'off');
+  b.marks[MA] = { s: '', u: '2099-01-02T00:00:00Z' };
+  assert.equal(P.markOn(P.merge(a, b), MA), '', 'gewist blijft gewist');
+  assert.equal(P.merge(b, a).marks[MA].s, '', 'volgorde maakt niet uit');
+  const c = P.normalize({ ...a, resetAt: '2100-01-01T00:00:00Z' });
+  assert.deepEqual(c.marks, {});
+});

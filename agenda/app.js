@@ -79,7 +79,10 @@ async function load() {
     const walkers = Array.isArray(es.walkers) && es.walkers.length ? es.walkers : mem.filter(access).map(u => u.user_id);
     const ext = A.externalItems({ eggs, walkDays: eggs ? team[0].walk_days || [] : [], walkStart: es.walkStart || {}, walkers,
       absences: (absences || []).map(a => a.date), deliveries: deliveries || [], tracks: tracks || [], programs: PROGRAMS, people: ppl });
-    data = { people: ppl, items: (items || []).map(fromRow), tasks: tasks || [], members: mem, ext, links: links || data.links || [], at: new Date().toISOString() };
+    // Afvinken van trainingen (functie 'checkin' van Training): stand tonen en doorlinken
+    const trApp = (apps || []).find(a => a.app === 'training');
+    const check = !!(trApp && trApp.enabled !== false && globalThis.ThuisFeatures && globalThis.ThuisFeatures.on(trApp.settings || {}, 'training', 'checkin', me.role === 'admin'));
+    data = { people: ppl, items: (items || []).map(fromRow), tasks: tasks || [], members: mem, ext, links: links || data.links || [], check, at: new Date().toISOString() };
     if (ui.pid && !person(ui.pid)) ui.pid = '';
     if (ui.pid === null && mePerson()) ui.pid = mePerson().id;
     storage.set(APP, DKEY, data);
@@ -152,11 +155,18 @@ function gate() {
 const chips = () => data.people.length > 1 ? `<div class="chips" role="group" aria-label="Voor wie">${[['', 'Iedereen', ''], ...data.people.map(p => [p.id, p.name, p.color])].map(([id, n, c]) =>
   `<button data-a="pid" data-id="${esc(id)}" aria-pressed="${(ui.pid || '') === id}">${c ? `<span class="dot" style="background:${esc(c)}"></span>` : ''}${esc(n)}</button>`).join('')}</div>` : '';
 
+// Training (v3.27): gedaan / overgeslagen / afgemeld / nog afvinken; wie meedoet tikt door naar het afvinken van die dag.
+const TR_STATE = { done: '<span class="ok">✓ gedaan</span>', skip: '<span class="late">overgeslagen</span>', off: 'afgemeld', open: '<span class="late">nog afvinken</span>' };
 function itemCell(it, d) {
   const k = A.kindOf(it.kind), icon = it.icon || k[2], time = it.meet ? `<b>${it.meet}</b><span>verzamelen</span>` : it.start ? `<b>${it.start}</b>${it.end ? `<span>${it.end}</span>` : ''}` : '<b>–</b>';
   const skipped = !it.date && (it.skip || []).includes(d);
-  const inner = `<span class="tm">${time}</span><span class="tx"><span class="tt">${icon} ${esc(it.title)}${skipped ? ' · gaat niet door' : ''}</span><span class="st">${dots(it.person_ids)} ${[it.meet && it.start ? `aftrap ${it.start}` : '', esc(it.place), it.ext ? (it.ext.app === 'eggs' ? 'uit Egg-sellent' : 'uit Training') : it.integration_id ? `uit ${esc(linkLabel(it.integration_id))}` : ''].filter(Boolean).join(' · ')}</span></span>${ICON_CHEV}`;
-  if (it.ext) return `<a class="cell item${skipped ? ' skipped' : ''}" href="${esc(it.ext.href)}" style="text-decoration:none;color:inherit">${inner}</a>`;
+  const isTr = !!(it.ext && it.ext.app === 'training' && it.ext.track && data.check);
+  const tr = isTr ? A.trainingDayState(it, d, A.today()) : '', mineTr = isTr && (it.ext.uids || []).includes(me.userId);
+  const inner = `<span class="tm">${time}</span><span class="tx"><span class="tt">${icon} ${esc(it.title)}${skipped ? ' · gaat niet door' : ''}</span><span class="st">${dots(it.person_ids)} ${[it.meet && it.start ? `aftrap ${it.start}` : '', esc(it.place), tr && TR_STATE[tr] ? TR_STATE[tr] : '', it.ext ? (it.ext.app === 'eggs' ? 'uit Egg-sellent' : 'uit Training') : it.integration_id ? `uit ${esc(linkLabel(it.integration_id))}` : ''].filter(Boolean).join(' · ')}</span></span>${ICON_CHEV}`;
+  if (it.ext) {
+    const href = mineTr && it.ext.track ? `${it.ext.href}&track=${encodeURIComponent(it.ext.track)}&day=${d}` : it.ext.href;
+    return `<a class="cell item${skipped ? ' skipped' : ''}${tr === 'done' ? ' done' : ''}" href="${esc(href)}" style="text-decoration:none;color:inherit">${inner}</a>`;
+  }
   return `<button class="cell item${skipped ? ' skipped' : ''}" data-a="item" data-id="${esc(it.id)}" data-day="${d}">${inner}</button>`;
 }
 function taskCell(t) {

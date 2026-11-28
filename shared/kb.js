@@ -72,6 +72,26 @@ Bijvoorbeeld in Egg-sellent: <b>beheerder</b> (instellingen en bestellen) of <b>
 Andere gezinnen zien nooit je vraag zelf.</p>`,
   },
   {
+    slug: 'afvinken-inzet', app: 'training', title: 'Trainingen afvinken en je inzet', updated: '2026-11-28', version: '3.27.0',
+    body: `<p>Per trainingsdag houd je bij hoe het ging: <b>gedaan</b>, <b>overgeslagen</b> of <b>afgemeld</b>. Zo zie je hoe trouw je traint, ook als je zonder de app traint.</p>
+<h3>Afvinken</h3>
+<ul><li>Tik in Training op een dag in de week. Kies <b>Gedaan</b>, <b>Overgeslagen</b> of <b>Afgemeld</b> (ziek, vakantie, weg).</li>
+<li>Of tik in de <b>Agenda</b> op de training. Doe je mee, dan kom je meteen bij het afvinken van die dag. In de agenda zie je ook "✓ gedaan", "overgeslagen", "afgemeld" of "nog afvinken".</li>
+<li>Onder <b>Inzet</b> staan de trainingsdagen van de afgelopen twee weken die nog niet zijn afgevinkt. Tik erop om ze bij te werken.</li>
+<li>Vooruit kun je alleen afmelden, bijvoorbeeld voor een vakantie.</li></ul>
+<h3>Inzet</h3>
+<ul><li>Het percentage is: gedaan, gedeeld door de geplande trainingsdagen van deze maand. <b>Afgemeld telt niet mee.</b></li>
+<li>Vandaag telt pas mee als je hebt afgevinkt.</li>
+<li>De staafjes laten de laatste 8 weken zien: groen gedaan, blauw bonus, rood overgeslagen of niet afgevinkt.</li>
+<li><b>Op rij</b>: afgemeld breekt je reeks niet, overgeslagen wel.</li></ul>
+<h3>Goed om te weten</h3>
+<ul><li>Een dag telt alleen als gepland als het op dat moment een trainingsdag was. Verander je je trainingsdagen, dan blijft je oude schema gelden voor de weken ervoor.
+Voor trainingen van vóór versie 3.27 gelden je huidige dagen vanaf je eerste training.</li>
+<li>Overgeslagen en afgemeld kun je weer <b>wissen</b>. Een training die is afgevinkt als gedaan, kun je niet terugdraaien.</li>
+<li>Train je samen, dan geldt het afvinken voor iedereen die meedoet.</li>
+<li>Een beheerder kan dit uitzetten bij Training → Instellingen → Functies (<b>Afvinken en inzet</b>).</li></ul>`,
+  },
+  {
     slug: 'trainingsdagen-bonus', app: 'training', title: 'Trainingsdagen en bonustraining', updated: '2026-11-22', version: '3.0.0',
     body: `<p>Pilates 30 heeft 30 lessen van 30 minuten. Je kiest één keer op welke dagen je traint, bijvoorbeeld maandag, woensdag en vrijdag.</p>
 <ul><li>De lessen worden op die dagen ingepland. Je ziet bij de volgende les wanneer hij gepland staat.</li>

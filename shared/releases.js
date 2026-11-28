@@ -10,6 +10,14 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.27.0', date: '2026-11-28', title: 'Trainingen afvinken en je inzet',
+    notes: [
+      { app: 'training', text: 'Vink per trainingsdag af: gedaan, overgeslagen of afgemeld (ziek, vakantie). Tik daarvoor op een dag in de week.', kb: 'afvinken-inzet' },
+      { app: 'training', text: 'Nieuw: Inzet. Je ziet hoeveel trainingen je deze maand deed, de laatste 8 weken in staafjes, en welke dagen je nog moet afvinken. Afgemeld telt niet mee.', kb: 'afvinken-inzet' },
+      { app: 'agenda', text: 'Bij een training in de agenda staat nu of hij gedaan is. Doe je mee, tik dan op de training om hem af te vinken.', kb: 'afvinken-inzet' },
+    ],
+  },
+  {
     version: '3.26.0', date: '2026-11-28', title: 'Functies aan of uit in alle apps',
     notes: [
       { app: 'hub', text: 'In elke app staat nu Instellingen → Functies. De gezinsbeheerder zet daar onderdelen aan, uit of op Test (alleen beheerders zien het). Wat al is ingevoerd, blijft bewaard.', kb: 'functies' },

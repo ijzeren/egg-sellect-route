@@ -138,6 +138,21 @@ export const WALK_END = '21:00'; // de ronde loopt tot 21:00; pas dit aan zodra 
 const plusMin = (t, m) => { const [h, mm] = t.split(':').map(Number), x = h * 60 + mm + m; return x >= 24 * 60 ? '23:59' : `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 const isTime = v => /^\d{2}:\d{2}$/.test(v || '');
 const base = { kind: 'other', place: '', notes: '', meet: '', date: null, days: [], from: null, until: null, weeks: '', skip: [], deleted: false };
+// Afvinken in Training (v3.27): per datum 'done' | 'skip' | 'off', en vanaf wanneer er trainingsdagen zijn
+// (settings.hist; oude gegevens: eerste training of het moment van kiezen). Zelfde regels als training/program.js.
+export function trainingState(data) {
+  const x = data || {}, reset = x.resetAt || '', state = {}, s = x.settings || {};
+  for (const [d, m] of Object.entries(x.marks || {})) if (m && (m.s === 'skip' || m.s === 'off') && (!reset || (m.u || '') > reset)) state[d] = m.s;
+  const log = (x.log || []).filter(l => l && l.d && (!reset || (l.at || '') > reset));
+  for (const l of log) state[l.d] = 'done';
+  const hist = Array.isArray(s.hist) ? s.hist.filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(h.f)).map(h => h.f).sort() : [];
+  const firstLog = log.map(l => l.d).sort()[0] || null, set = s.u ? String(s.u).slice(0, 10) : null;
+  const from = hist[0] || [firstLog, set].filter(Boolean).sort()[0] || null;
+  return { state, from };
+}
+// Wat staat er bij een training in de agenda op dag d: 'done' | 'skip' | 'off' | 'open' (voorbij, niet afgevinkt) | ''
+export const trainingDayState = (it, d, now) => (it && it.ext && it.ext.state && it.ext.state[d]) || (d < now ? 'open' : '');
+
 export function externalItems({ eggs = false, walkDays = [], walkStart = {}, walkers = [], absences = [], deliveries = [], tracks = [], programs = [], people = [] } = {}) {
   const pidsOf = uids => people.filter(p => p.user_id && (uids || []).includes(p.user_id)).map(p => p.id);
   const out = [];
@@ -161,11 +176,12 @@ export function externalItems({ eggs = false, walkDays = [], walkStart = {}, wal
     const s = (t.data && t.data.settings) || {}, days = Array.isArray(s.days) ? s.days : [];
     if (!days.length) continue;
     const p = programs.find(x => x.id === t.program), pids = pidsOf(t.participants);
+    const { state, from } = trainingState(t.data);
     // starttijd per trainingsdag (settings.times); oude instellingen: één tijd (settings.time) voor alle dagen
     for (const d of days) {
       const t0 = s.times && typeof s.times === 'object' ? s.times[d] : s.time, start = isTime(t0) ? t0 : '';
-      out.push({ ...base, id: `ext:training:${t.id}:${d}`, ext: { app: 'training', href: `../training/?program=${encodeURIComponent(t.program)}` }, kind: 'sport', icon: '🧘',
-        title: p ? p.name : 'Training', person_ids: pids, start, end: start && p && p.minutes ? plusMin(start, p.minutes) : '', days: [d] });
+      out.push({ ...base, id: `ext:training:${t.id}:${d}`, ext: { app: 'training', href: `../training/?program=${encodeURIComponent(t.program)}`, track: t.id, uids: t.participants || [], state },
+        kind: 'sport', icon: '🧘', title: p ? p.name : 'Training', person_ids: pids, start, end: start && p && p.minutes ? plusMin(start, p.minutes) : '', days: [d], from });
     }
   }
   return out;

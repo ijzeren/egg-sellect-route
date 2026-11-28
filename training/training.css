@@ -25,6 +25,23 @@ body{--tint:var(--green);--him:var(--blue);--her:#B0306A;--rest:var(--blue-s)}
 .wd.done .dot{background:var(--green)}
 .wd.bonus .dot{background:var(--orange)}
 .wd.today{box-shadow:inset 0 0 0 2px var(--green)}
+/* afvinken (v3.27): dagen zijn knoppen */
+button.wd{border:0;font:inherit;cursor:pointer;min-width:0;min-height:56px;-webkit-tap-highlight-color:transparent}
+button.wd:active{opacity:.6}
+.wd.skip .dot{background:var(--red)}
+.wd.missed .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--red)}
+.wd.off .dot{background:var(--gray)}
+.effort .eh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.effort .eh b{font-size:1.7rem;font-weight:700}
+.effort .eh span{color:var(--label2);font-size:.9rem;min-width:0;overflow-wrap:anywhere}
+.ebars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;height:64px;margin-top:12px;align-items:end}
+.eb{display:flex;flex-direction:column-reverse;height:100%;border-radius:6px;background:var(--fill);overflow:hidden;min-width:0}
+.eb i{display:block;width:100%}
+.ebars .ok,.elg .ok{background:var(--green)} .ebars .bo,.elg .bo{background:var(--blue)} .ebars .no,.elg .no{background:var(--red)}
+.elg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:.78rem;color:var(--label2)}
+.elg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.ckbtns{display:grid;gap:10px;margin-top:14px}
+.lnk{border:0;background:none;padding:0;font:inherit;color:var(--tint);cursor:pointer}
 .daypick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .daypick button{min-height:48px;border-radius:10px;background:var(--fill);font-weight:600;color:var(--label)}
 .daypick button[aria-pressed=true]{background:var(--green);color:var(--on-tint)}

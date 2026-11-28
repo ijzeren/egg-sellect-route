@@ -79,3 +79,25 @@ test('tegel Agenda telt trainingen en de eierronde mee, trainingen uit de kopie 
   s = agenda.status({ today: MA, account, storage: store({ people, items: [], tasks: [], ext: [] }, track([1, 3])) });
   assert.match(s.sub, /^1 afspraak vandaag/); // de regel zelf hangt af van hoe laat het nu is
 });
+
+test('training in de agenda: stand per dag uit Training (gedaan, overgeslagen, afgemeld) en vanaf wanneer', async () => {
+  const { trainingState, trainingDayState } = await import('../agenda/plan.js');
+  const data = { settings: { days: [1, 3], hist: [{ f: '2026-11-16', days: [1, 3] }] }, log: [{ id: 'a', les: 1, d: '2026-11-23', at: '2026-11-23T19:40:00Z' }],
+    marks: { '2026-11-25': { s: 'off', u: '2026-11-24T10:00:00Z' }, '2026-11-18': { s: 'skip', u: '2026-11-18T20:00:00Z' }, '2026-11-30': { s: '', u: '2026-11-27T08:00:00Z' } } };
+  const r = trainingState(data);
+  assert.deepEqual(r.state, { '2026-11-23': 'done', '2026-11-25': 'off', '2026-11-18': 'skip' });
+  assert.equal(r.from, '2026-11-16');
+  const ext = externalItems({ tracks: [{ id: 't1', program: 'pilates30', participants: ['u-marien'], data }], programs, people });
+  const it = ext.find(x => x.days[0] === 1);
+  assert.equal(it.from, '2026-11-16'); assert.equal(it.ext.track, 't1'); assert.deepEqual(it.ext.uids, ['u-marien']);
+  assert.equal(dayItems(ext, '2026-11-09', 'p-marien').length, 0, 'vóór de trainingsdagen geen training in de agenda');
+  const now = '2026-11-28';
+  assert.equal(trainingDayState(it, '2026-11-23', now), 'done');
+  assert.equal(trainingDayState(it, '2026-11-25', now), 'off');
+  assert.equal(trainingDayState(it, '2026-11-16', now), 'open', 'voorbij en niet afgevinkt');
+  assert.equal(trainingDayState(it, '2026-11-30', now), '', 'gewist en nog niet geweest');
+  // oude gegevens zonder hist: vanaf de eerste training
+  assert.equal(trainingState({ settings: { days: [1], u: '2026-11-22T22:49:45Z' }, log: [{ id: 'b', les: 1, d: '2026-11-20', at: 'z' }] }).from, '2026-11-20');
+  // reset: wat ervoor was telt niet
+  assert.deepEqual(trainingState({ ...data, resetAt: '2026-11-24T00:00:00Z' }).state, { '2026-11-25': 'off' });
+});

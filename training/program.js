@@ -5,14 +5,21 @@
 //     settings: { days: [1, 3, 5], times?: { 1: '07:15', 5: '18:00' }, u: '2026-11-22T10:00:00.000Z' },   // vaste trainingsdagen (0 = zondag … 6 = zaterdag),
 //                                                                       // optioneel starttijd per dag (voor de Agenda); oud: time = één tijd voor alle dagen
 //     resetAt: null | iso-tijd,                                         // alles van vóór dit moment telt niet meer
-//     log: [ { id, les, d: 'jjjj-mm-dd', bonus, manual?, at: iso-tijd } ] }
+//     log: [ { id, les, d: 'jjjj-mm-dd', bonus, manual?, at: iso-tijd } ],
+//     marks: { 'jjjj-mm-dd': { s: 'skip' | 'off' | '', u: iso-tijd } } }   // overgeslagen / afgemeld per dag (v3.27)
+//   settings.hist: [ { f: 'jjjj-mm-dd', days: [1, 3] } ]                 // welke dagen vanaf wanneer trainingsdagen waren
 //
 // - Een les is "klaar" zodra er een sessie van in de log staat. Lessen gaan op volgorde; de volgende les is de
 //   eerste die nog niet klaar is.
 // - Planning: de volgende les valt op de eerstvolgende trainingsdag (vandaag als je vandaag nog niet hebt getraind),
 //   de lessen daarna op de trainingsdagen erna. Een gemiste dag schuift alles door, zonder strafpunten.
 // - Bonustraining: een sessie op een dag die geen trainingsdag is. Die telt gewoon mee (je loopt dan voor op schema).
-// - Samenvoegen (sync tussen telefoons): log = vereniging op id, settings = nieuwste wint, resetAt = laatste.
+// - Samenvoegen (sync tussen telefoons): log = vereniging op id, settings = nieuwste wint, resetAt = laatste,
+//   marks = per dag de nieuwste (wissen = s '' met een nieuwere u, zodat de andere telefoon hem niet terugzet).
+// - Afvinken (v3.27): per geplande dag gedaan (een sessie in de log), overgeslagen of afgemeld (ziek, vakantie).
+//   Afgemeld telt niet mee in de inzet en breekt de reeks niet; overgeslagen en niet afgevinkt wel.
+//   "Gepland" volgt settings.hist: een dag is alleen gemist als het op dat moment een trainingsdag was.
+//   Een sessie (gedaan) kan niet worden teruggedraaid; overgeslagen en afgemeld wel.
 
 export const DSH = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 export const DAYNAMES = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
@@ -32,7 +39,9 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 /* ---------- voortgang ---------- */
 const isTime = v => /^\d{2}:\d{2}$/.test(v || '');
-export function emptyProgress() { return { v: 1, settings: { days: [], u: null }, resetAt: null, log: [] }; }
+export function emptyProgress() { return { v: 1, settings: { days: [], u: null }, resetAt: null, log: [], marks: {} }; }
+const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+export const MARKS = ['skip', 'off'];
 
 export function normalize(p) {
   const e = emptyProgress();
@@ -50,7 +59,24 @@ export function normalize(p) {
   if (Object.keys(times).length) settings.times = times;
   // Circuit (Bio-circuit): eigen lijst toestellen in vaste volgorde.
   if (Array.isArray(s.stations)) settings.stations = s.stations.filter(x => x && x.id && x.n).map(x => ({ id: String(x.id), n: String(x.n) }));
-  return { v: 1, settings, resetAt: p.resetAt || null, log: activeLog(log, p.resetAt) };
+  // Geschiedenis van de trainingsdagen (v3.27): oplopend op datum, per datum de laatste.
+  if (Array.isArray(s.hist)) {
+    const by = new Map();
+    for (const h of s.hist) if (h && isDay(h.f) && Array.isArray(h.days)) by.set(h.f, [...new Set(h.days.map(Number).filter(n => n >= 0 && n <= 6))].sort((a, b) => a - b));
+    const hist = [...by.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([f, ds]) => ({ f, days: ds }));
+    if (hist.length) settings.hist = hist;
+  }
+  // Overgeslagen / afgemeld per dag. Een gewiste markering (s '') blijft bewaard voor het samenvoegen.
+  const marks = {};
+  if (p.marks && typeof p.marks === 'object') {
+    for (const [d, m] of Object.entries(p.marks)) {
+      if (!isDay(d) || !m || typeof m !== 'object') continue;
+      const st = MARKS.includes(m.s) ? m.s : '';
+      if (p.resetAt && (m.u || '') <= p.resetAt) continue;
+      marks[d] = { s: st, u: m.u || '' };
+    }
+  }
+  return { v: 1, settings, resetAt: p.resetAt || null, log: activeLog(log, p.resetAt), marks };
 }
 const activeLog = (log, resetAt) => (resetAt ? log.filter(x => (x.at || '') > resetAt) : log)
   .slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || '') < (b.at || '') ? -1 : 1));
@@ -100,22 +126,28 @@ export function schedule(p, total, now = today()) {
 
 // Trainingen op rij: aaneengesloten trainingsdagen (terug vanaf vandaag) waarop getraind is.
 // Vandaag telt pas mee als er al getraind is; andere dagen (bonus) breken de reeks niet.
+// Afgemeld (ziek, vakantie) slaat de dag over zonder de reeks te breken; overgeslagen breekt hem wel.
 export function streak(p, now = today()) {
   if (!hasSchedule(p) || !p.log.length) return 0;
   const trained = new Set(p.log.map(x => x.d)), first = p.log[0].d;
   let c = 0, d = now;
-  if (isTrainingDay(p, d) && !trained.has(d)) d = addDays(d, -1);
+  if (plannedOn(p, d) && !trained.has(d)) d = addDays(d, -1);
   for (let i = 0; i < 800 && d >= first; i++, d = addDays(d, -1)) {
-    if (!isTrainingDay(p, d)) continue;
-    if (trained.has(d)) c++; else break;
+    if (!plannedOn(p, d)) continue;
+    if (trained.has(d)) c++;
+    else if (markOn(p, d) === 'off') continue;
+    else break;
   }
   return c;
 }
 
 // Deze week: { done: trainingen deze week (incl. bonus), planned: aantal trainingsdagen }.
+// Afgemelde dagen tellen niet als gepland.
 export function thisWeek(p, now = today()) {
   const ws = weekStart(now), we = addDays(ws, 6);
-  return { done: new Set(p.log.filter(x => x.d >= ws && x.d <= we).map(x => x.d)).size, planned: p.settings.days.length };
+  let off = 0;
+  for (let d = ws; d <= we; d = addDays(d, 1)) if (isTrainingDay(p, d) && markOn(p, d) === 'off' && !sessionsOn(p, d).length) off++;
+  return { done: new Set(p.log.filter(x => x.d >= ws && x.d <= we).map(x => x.d)).size, planned: Math.max(0, p.settings.days.length - off) };
 }
 
 export const bonusCount = p => p.log.filter(x => x.bonus).length;
@@ -130,8 +162,8 @@ export function record(p, les, d = today(), manual = false) {
 }
 
 // times: optioneel starttijd per dag: { 1: '07:15', 5: '18:00' }, of één 'HH:MM' voor alle dagen ('' = geen tijden);
-// weglaten = tijden blijven zoals ze waren (voor dagen die blijven).
-export function setDays(p, days, times) {
+// weglaten = tijden blijven zoals ze waren (voor dagen die blijven). day = vanaf wanneer de dagen gelden (standaard vandaag).
+export function setDays(p, days, times, day = today()) {
   const ds = [...new Set(days)].sort((a, b) => a - b);
   const next = { ...p.settings, days: ds, u: new Date().toISOString() };
   delete next.time;
@@ -139,6 +171,9 @@ export function setDays(p, days, times) {
   const out = {};
   for (const d of ds) if (isTime(src[d])) out[d] = src[d];
   if (Object.keys(out).length) next.times = out; else delete next.times;
+  // geschiedenis: vanaf vandaag gelden deze dagen (dezelfde dag opnieuw kiezen vervangt die dag)
+  const hist = histOf(p).filter(h => h.f < day);
+  next.hist = [...hist, { f: day, days: ds }];
   p.settings = next;
 }
 // Starttijd op een dag van de week ('' = geen vaste tijd).
@@ -154,10 +189,74 @@ export function merge(a, b) {
   const byId = new Map(), ver = x => x.u || x.at || '';
   for (const x of [...a.log, ...b.log]) { const y = byId.get(x.id); if (!y || ver(x) >= ver(y)) byId.set(x.id, x); }
   const settings = (a.settings.u || '') >= (b.settings.u || '') ? a.settings : b.settings;
-  return { v: 1, settings, resetAt, log: activeLog([...byId.values()], resetAt) };
+  const marks = { ...a.marks };
+  for (const [d, m] of Object.entries(b.marks)) if (!marks[d] || (m.u || '') > (marks[d].u || '')) marks[d] = m;
+  for (const d of Object.keys(marks)) if (resetAt && (marks[d].u || '') <= resetAt) delete marks[d];
+  return { v: 1, settings, resetAt, log: activeLog([...byId.values()], resetAt), marks };
 }
 
 export const same = (a, b) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+
+/* ---------- afvinken en inzet (v3.27) ---------- */
+// Geschiedenis van de trainingsdagen. Oude gegevens zonder geschiedenis: de huidige dagen gelden vanaf de eerste
+// training, of anders vanaf het moment dat de dagen zijn gekozen.
+export function histOf(p) {
+  const s = p.settings || {};
+  if (Array.isArray(s.hist) && s.hist.length) return s.hist;
+  if (!(s.days || []).length) return [];
+  const firstLog = p.log && p.log.length ? p.log[0].d : null, set = s.u ? ymd(new Date(s.u)) : null;
+  const f = [firstLog, set].filter(Boolean).sort()[0] || today();
+  return [{ f, days: s.days }];
+}
+// Was d (volgens de dagen die toen golden) een trainingsdag?
+export function plannedOn(p, d) {
+  let cur = null;
+  for (const h of histOf(p)) if (h.f <= d) cur = h; else break;
+  return !!cur && cur.days.includes(dow(d));
+}
+export const markOn = (p, d) => ((p.marks || {})[d] || {}).s || '';
+// Overgeslagen ('skip'), afgemeld ('off') of wissen ('') voor een dag.
+export function setMark(p, d, s) {
+  p.marks = { ...(p.marks || {}), [d]: { s: MARKS.includes(s) ? s : '', u: new Date().toISOString() } };
+}
+// Stand van een dag: 'done' | 'bonus' | 'skip' | 'off' | 'missed' | 'today' | 'planned' | '' (geen trainingsdag).
+export function dayState(p, d, now = today()) {
+  const planned = plannedOn(p, d);
+  if (sessionsOn(p, d).length) return planned ? 'done' : 'bonus';
+  const m = markOn(p, d);
+  if (m) return m;
+  if (!planned) return '';
+  return d < now ? 'missed' : d === now ? 'today' : 'planned';
+}
+// Inzet over een periode (tot en met vandaag): geplande dagen, gedaan, overgeslagen, afgemeld, niet afgevinkt en bonus.
+// pct = gedaan / (gepland − afgemeld); vandaag telt alleen als hij al is afgevinkt.
+export function effort(p, from, to, now = today()) {
+  const r = { planned: 0, done: 0, skip: 0, off: 0, missed: 0, bonus: 0, pct: null };
+  const end = to < now ? to : now;
+  for (let d = from; d <= end; d = addDays(d, 1)) {
+    const st = dayState(p, d, now);
+    if (st === 'bonus') { r.bonus++; continue; }
+    if (!plannedOn(p, d) || st === 'today') continue;
+    r.planned++;
+    if (st === 'done') r.done++; else if (st === 'skip') r.skip++; else if (st === 'off') r.off++; else if (st === 'missed') r.missed++;
+  }
+  const base = r.planned - r.off;
+  r.pct = base > 0 ? Math.round(r.done / base * 100) : null;
+  return r;
+}
+// De laatste n weken (oudste eerst): [{ ws, ...effort }]
+export function effortWeeks(p, n = 8, now = today()) {
+  const ws = weekStart(now);
+  return Array.from({ length: n }, (_, i) => { const w = addDays(ws, (i - n + 1) * 7); return { ws: w, ...effort(p, w, addDays(w, 6), now) }; });
+}
+// Deze maand: van de 1e tot en met vandaag.
+export const monthStart = s => `${s.slice(0, 8)}01`;
+// Geplande dagen van de afgelopen `days` dagen die nog niet zijn afgevinkt (nieuwste eerst).
+export function toCheck(p, days = 14, now = today()) {
+  const out = [];
+  for (let i = 1; i <= days; i++) { const d = addDays(now, -i); if (dayState(p, d, now) === 'missed') out.push(d); }
+  return out;
+}
 
 /* ---------- circuit: steeds dezelfde training op vaste dagen (Bio-circuit) ---------- */
 // Geen genummerde lessen: elke sessie krijgt gewoon het volgende volgnummer.

@@ -24,6 +24,7 @@ body{--tint:var(--blue)}
 .check[aria-checked=true]{background:var(--green);border-color:var(--green)}
 .check[aria-checked=true]::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .late{color:var(--red);font-weight:600}
+.st .ok{color:var(--green);font-weight:600}
 .sec-h.wk{margin-top:18px}
 .sec-h.wk.now{color:var(--tint);font-weight:600}
 .daypick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
