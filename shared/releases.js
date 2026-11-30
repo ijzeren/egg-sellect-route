@@ -10,6 +10,14 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.28.1', date: '2026-11-30', title: 'Verwachte verkoop en voorraad nauwkeuriger',
+    notes: [
+      { app: 'eggs', text: 'De verwachte verkoop was te hoog: de app rekende met 100% van de afspraken tot er 3 weken historie was. Nu rekent hij met wat er echt van de afspraken verkocht wordt, zodra er een week met afspraken is. Week 50 gaat daardoor van 840 naar ongeveer 630, en het besteladvies zakt mee.', kb: 'eggs-besteladvies' },
+      { app: 'eggs', text: 'Bij de verwachte verkoop staat nu ook wat er de afgelopen weken echt verkocht is, zodat je het kunt vergelijken.' },
+      { app: 'eggs', text: 'Pas je een levering achteraf aan (bijv. meer kapot) en is er die dag vóór de ronde geteld? Dan zie je bij de levering dat de telling niet meer klopt, en pas je hem met één tik aan.', kb: 'eggs-voorraad' },
+    ],
+  },
+  {
     version: '3.28.0', date: '2026-11-28', title: 'Sport: padel, tennis of iets anders',
     notes: [
       { app: 'training', text: 'Nieuw: Sport. Voeg padel, tennis of een andere sport toe. Plan vaste dagen of losse keren op een datum, en vink af wat je gespeeld hebt.', kb: 'sport' },

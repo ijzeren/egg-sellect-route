@@ -55,3 +55,28 @@ test('een levering achteraf wijzigen rekent alles opnieuw', () => {
   const st = STOCK.filter(e => e.kind === 'delivery').map(e => e.id === 'd2' ? { ...e, broken: 13 } : e);
   assert.equal(make(st, SALES)('2026-11-26').stock, 690 - 660 + 767 - 334 - 274);
 });
+
+test('levering achteraf gewijzigd (kapot 1 → 2): oude telling vóór de ronde geeft 1 te veel, aangepaste telling niet', () => {
+  const st = STOCK.map(e => e.id === 'c2' ? { ...e, moment: 'start' } : e.id === 'd2' ? { ...e, broken: 2 } : e);
+  const r = make(st, SALES)('2026-11-26');
+  assert.equal(r.diffs.c2.have, 778); assert.equal(r.diffs.c2.diff, 1); assert.equal(r.stock, 171);
+  const fixed = make(st.map(e => e.id === 'c2' ? { ...e, counted: r.diffs.c2.have } : e), SALES)('2026-11-26');
+  assert.equal(fixed.stock, 170); assert.equal(fixed.found, 0);
+});
+
+// Verwachte verkoop: welk deel van de afspraken echt verkocht wordt
+const ratioLine = html.match(/const teamRatioOf = [^\n]+/)[0];
+const teamRatioOf = new Function(`${ratioLine} return teamRatioOf;`)();
+
+test('verwachting rekent met de echte verkoop zodra er een week met afspraken is (niet pas na 3 weken)', () => {
+  // productie: week 47 zonder afspraken, week 48 720 afgesproken, 556 daarvan verkocht
+  assert.equal(teamRatioOf({ weeks: 1, agreed: 720, ratio: 556 / 720 }), 556 / 720);
+  assert.ok(Math.round(826 * teamRatioOf({ weeks: 1, agreed: 720, ratio: 556 / 720 })) < 700, 'week 50: niet meer 826+');
+  assert.equal(teamRatioOf({ weeks: 0, agreed: 0, ratio: null }), 1);      // nog niets bekend
+  assert.equal(teamRatioOf({ weeks: 1, agreed: 40, ratio: 0.2 }), 1);      // te weinig afspraken om op te rekenen
+  assert.equal(teamRatioOf({ weeks: 2, agreed: 900, ratio: 0.3 }), 0.5);   // ondergrens
+  assert.equal(teamRatioOf({ weeks: 4, agreed: 900, ratio: 1.4 }), 1.1);   // bovengrens
+  assert.match(grab('realisation'), /any && wa > 0/, 'weken zonder afspraken tellen niet mee');
+  assert.match(grab('expectedBetween'), /teamRatioOf\(r\)/, 'besteladvies gebruikt dezelfde regel');
+  assert.match(grab('orderAdvice'), /teamRatioOf\(r\)/, 'weekverwachting gebruikt dezelfde regel');
+});
