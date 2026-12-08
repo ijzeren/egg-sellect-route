@@ -37,6 +37,8 @@
     { app: 'groceries', id: 'staples', name: 'Vaste boodschappen', about: 'Boodschappen met een ritme komen vanzelf op de lijst.', def: 'on' },
     { app: 'groceries', id: 'menu', name: 'Weekmenu', about: 'Gerechten kiezen voor de week; de ingrediënten gaan met één tik op de lijst.', def: 'on' },
     { app: 'groceries', id: 'prices', name: 'Prijzen van Albert Heijn', about: 'Per boodschap een product bij AH kiezen, met prijs, bonus en geschat totaal.', def: 'on' },
+    { app: 'lending', id: 'reminders', name: 'Herinneringen', about: 'Af en toe de vraag of iets er nog is, in de app en met een melding.', def: 'on' },
+    { app: 'lending', id: 'onward', name: 'Doorlenen', about: 'Iets wat je geleend hebt, uitlenen aan iemand anders, en bijhouden bij wie het ligt.', def: 'on' },
     { app: 'groceries', id: 'alternatives', parent: 'prices', name: 'Goedkoper of gezonder', about: 'Bij een boodschap een goedkoper of gezonder product van hetzelfde soort.', def: 'on' },
   ];
   const STATES = { on: 'Aan', test: 'Test', off: 'Uit' };

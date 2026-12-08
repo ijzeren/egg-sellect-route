@@ -2117,3 +2117,83 @@ create table if not exists public.grocery_store_state (
 );
 alter table public.grocery_store_state enable row level security;
 revoke all on public.grocery_store_state from anon, authenticated;
+
+-- ---------- Uitlenen (familie-app, v3.29) ----------
+-- lend_items  wat het gezin heeft uitgeleend of geleend. Eén regel per spullen:
+--             from_name = van wie we het hebben ('' = van ons), to_name = bij wie het nu is ('' = bij ons).
+--               uitgeleend:  from_name = '',  to_name = 'Jan'
+--               geleend:     from_name = 'Piet', to_name = ''
+--               doorgeleend: from_name = 'Piet', to_name = 'Jan' (geleend van Piet, nu bij Jan)
+--             member_id = wie van het gezin het regelt; die krijgt de herinnering.
+--             remind_days = om de hoeveel dagen een herinnering (null = nooit); remind_next = wanneer de volgende;
+--             reminded_on = herinnering verstuurd en nog niet beantwoord (de app vraagt dan "nog daar?").
+--             returned_at = terug (afgevinkt): weg uit de lijst, blijft in de historie. log = wat er gebeurde.
+-- Rechten: iedereen met de app in het gezin (has_app 'lending') ziet en wijzigt alles van het gezin.
+create table if not exists public.lend_items (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  what text not null check (length(trim(what)) between 1 and 80),
+  note text not null default '' check (length(note) <= 300),
+  from_name text not null default '' check (length(from_name) <= 60),
+  to_name text not null default '' check (length(to_name) <= 60),
+  member_id uuid default auth.uid() references auth.users(id) on delete set null,
+  since date not null default current_date,
+  due date,
+  remind_days int check (remind_days is null or remind_days between 1 and 365),
+  remind_next date,
+  reminded_on date,
+  returned_at timestamptz,
+  returned_by uuid references auth.users(id) on delete set null,
+  log jsonb not null default '[]'::jsonb check (jsonb_typeof(log) = 'array'),
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint lend_items_party check (from_name <> '' or to_name <> '')
+);
+create index if not exists lend_items_open on public.lend_items(team_id) where returned_at is null and not deleted;
+create index if not exists lend_items_remind on public.lend_items(remind_next) where returned_at is null and not deleted and remind_days is not null;
+
+-- Regels: gezin en maker blijven; tijd van terugbrengen van de server en wie het deed; wie het regelt is lid van het gezin.
+create or replace function public.lend_touch() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.team_id := old.team_id; new.created_by := old.created_by; new.created_at := old.created_at;
+    if new.returned_at is not null and old.returned_at is null then new.returned_at := now(); new.returned_by := auth.uid(); end if;
+    if new.returned_at is null then new.returned_by := null; end if;
+  elsif new.returned_at is not null then
+    new.returned_by := coalesce(new.returned_by, auth.uid());
+  end if;
+  if new.remind_days is null then new.remind_next := null; new.reminded_on := null;
+  elsif new.remind_next is null then new.remind_next := current_date + new.remind_days; end if;
+  if new.member_id is not null and not exists (select 1 from public.team_members m where m.team_id = new.team_id and m.user_id = new.member_id) then
+    raise exception 'Wie het regelt, moet lid zijn van het gezin';
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists lend_touch on public.lend_items;
+create trigger lend_touch before insert or update on public.lend_items for each row execute function public.lend_touch();
+alter table public.lend_items enable row level security;
+drop policy if exists team_data on public.lend_items;
+create policy team_data on public.lend_items for all using (public.has_app(team_id, 'lending')) with check (public.has_app(team_id, 'lending'));
+revoke all on public.lend_items from anon;
+grant select, insert, update, delete on public.lend_items to authenticated;
+grant select, insert, update, delete on public.lend_items to service_role;
+
+-- Meldingen zijn er nu ook voor Uitlenen. Eén rij per telefoon (push_subscriptions), gedeeld door de apps:
+-- prefs = { walkday, order, team } van Egg-sellent en { lend: { time: "19:00" } | null } van Uitlenen.
+-- Elke app stuurt alleen zijn eigen sleutels; de trigger voegt ze samen, zodat de ene app de andere niet uitzet.
+drop policy if exists push_own on public.push_subscriptions;
+create policy push_own on public.push_subscriptions for all
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and (public.has_app(team_id, 'eggs') or public.has_app(team_id, 'lending')));
+create or replace function public.push_prefs_merge() returns trigger
+language plpgsql as $$
+begin
+  new.prefs := coalesce(old.prefs, '{}'::jsonb) || coalesce(new.prefs, '{}'::jsonb);
+  return new;
+end $$;
+drop trigger if exists push_prefs_merge on public.push_subscriptions;
+create trigger push_prefs_merge before update on public.push_subscriptions for each row execute function public.push_prefs_merge();

@@ -1,0 +1,21 @@
+/* Uitlenen — bovenop shared/theme.css en shared/ui.css. Eigen accentkleur: blauw. */
+body{--tint:var(--blue)}
+.card{background:var(--cell);border-radius:12px;padding:16px;margin:12px 0}
+.card h2{font-size:1.06rem;font-weight:700;margin:0 0 4px}
+.card p+p{margin-top:6px}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 8px}
+.adds .btn{min-height:48px;padding:10px 8px}
+.cell.item{align-items:flex-start;gap:10px}
+.cell.item .tx{text-align:left;color:var(--label);min-width:0}
+.cell .st.note{font-style:italic}
+.late{color:var(--red);font-weight:600}
+.check{width:26px;height:26px;border-radius:50%;border:2px solid var(--label3);flex:none;margin-top:1px;position:relative}
+.check:active{background:var(--tint);border-color:var(--tint)}
+.btn.small-btn{min-height:40px;padding:8px 10px;font-size:.94rem}
+.cell.stack .row{gap:8px}
+.search{width:100%;border:0;background:var(--cell);border-radius:10px;font:inherit;color:var(--label);padding:10px 12px;margin:4px 0 10px}
+.search:focus{outline:2px solid var(--tint)}
+.cell.field select{color:var(--label2);text-align:right;max-width:60%}
+.cell.field input[type=date]{min-height:2.2em;color:var(--label)}
+.segc{flex-wrap:wrap}
+#toast .undo{margin-left:10px;color:#fff;font-weight:700;text-decoration:underline;min-height:32px}

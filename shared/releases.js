@@ -10,6 +10,15 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.29.0', date: '2026-12-08', title: 'Nieuwe app: Uitlenen',
+    notes: [
+      { app: 'lending', text: 'Nieuw: Uitlenen. Leg in een paar tikken vast wat je uitleent en aan wie, of wat je van iemand leent. Een beheerder zet de app aan bij Gezin → Apps.', kb: 'uitlenen' },
+      { app: 'lending', text: 'Doorlenen: iets wat je geleend hebt, leen je uit aan iemand anders. Je ziet dan van wie het is en bij wie het nu ligt.', kb: 'uitlenen' },
+      { app: 'lending', text: 'Af en toe een herinnering: ligt het nog daar? Antwoord met Ja of vink af. Met meldingen aan krijg je een seintje op je telefoon.', kb: 'uitlenen' },
+      { app: 'lending', text: 'Terug? Tik op het rondje. Het verdwijnt uit de lijst en blijft bewaard bij Historie.', kb: 'uitlenen' },
+    ],
+  },
+  {
     version: '3.28.1', date: '2026-11-30', title: 'Verwachte verkoop en voorraad nauwkeuriger',
     notes: [
       { app: 'eggs', text: 'De verwachte verkoop was te hoog: de app rekende met 100% van de afspraken tot er 3 weken historie was. Nu rekent hij met wat er echt van de afspraken verkocht wordt, zodra er een week met afspraken is. Week 50 gaat daardoor van 840 naar ongeveer 630, en het besteladvies zakt mee.', kb: 'eggs-besteladvies' },

@@ -563,6 +563,35 @@ Let op: een telling zet de voorraad op wat er toen geteld is. Pas je een leverin
 <li>Rekeningen die je koppelt, zijn privé, net als bij inlezen. Delen met de beheerders kan bij de rekening.</li>
 <li>Voorlopig kan dit alleen in ons eigen gezin: de gratis versie van Enable Banking werkt alleen voor de rekeningen van de eigenaar van de app.</li></ul>`,
   },
+  {
+    slug: 'uitlenen', app: 'lending', title: 'Uitlenen: bijhouden wat je uitleent en leent', updated: '2026-12-08', version: '3.29.0',
+    body: `<p>In <b>Uitlenen</b> houdt het gezin bij wat er is uitgeleend, wat jullie van iemand hebben geleend, en bij wie iets ligt.
+Iedereen die de app mag gebruiken, ziet dezelfde lijst. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Iets vastleggen</h3>
+<ol><li>Tik op <b>＋ Uitgeleend</b> (je leent iets uit) of <b>＋ Geleend</b> (je leent iets van iemand).</li>
+<li>Vul in <b>wat</b> en <b>aan wie</b> of <b>van wie</b>. Namen die je eerder gebruikte, stelt de app voor.</li>
+<li>Optioneel: sinds wanneer, wanneer het terug moet (<b>Terug op</b>), wie van jullie het regelt en een notitie. Tik op <b>Bewaar</b>.</li></ol>
+<h3>Doorlenen</h3>
+<p>Heb je iets geleend en leen je het door aan iemand anders? Tik op het geleende ding en kies <b>Doorlenen aan iemand anders</b>, of kies bij het vastleggen <b>Doorgeleend</b>.
+Je ziet dan van wie het is en bij wie het nu ligt. Het staat in beide lijsten: bij Uitgeleend en bij Geleend.</p>
+<ul><li>Komt het terug bij jullie? Vink het af bij <b>Uitgeleend</b> (of tik op <b>Terug van …</b>). Het blijft bij Geleend staan.</li>
+<li>Geef je het terug aan de eigenaar? Vink het af bij <b>Geleend</b>. Dan is het klaar.</li></ul>
+<h3>Herinneringen</h3>
+<p>Bij elk ding kies je hoe vaak de app ernaar vraagt: elke week, om de 2 weken (standaard), elke maand, elke 3 maanden of nooit.
+Is het zover, dan staat het bovenaan bij <b>Even nagaan</b>: <i>Ligt de boormachine nog bij Jan?</i></p>
+<ul><li><b>Ja, nog daar</b>: de volgende herinnering komt na hetzelfde aantal dagen.</li>
+<li><b>Terug</b>: afgevinkt.</li>
+<li>Heb je een terugdatum afgesproken? Dan komt de herinnering uiterlijk op die dag. Is de datum voorbij, dan staat het in het rood bovenaan.</li></ul>
+<p>Wil je ook een melding op je telefoon? Ga naar <b>Instellingen → Meldingen op deze telefoon</b> en zet ze aan. Kies het tijdstip.
+De melding gaat naar wie het regelt (<b>Wie van ons</b>). Op de iPhone werkt het alleen vanuit de app op het beginscherm.
+Gebruik je ook meldingen van Egg-sellent? Die blijven gewoon werken; beide apps delen dezelfde toestemming.</p>
+<h3>Terug en historie</h3>
+<p>Terug? Tik op het rondje voor het ding. Het verdwijnt uit de lijst en staat bij <b>Historie</b>, met wanneer het weg was en hoe lang.
+Per ongeluk afgevinkt? Tik meteen op <b>Ongedaan</b>, of open het bij Historie en kies <b>Toch nog niet terug</b>.
+Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend, nog daar, terug.</p>
+<p>Iets per ongeluk ingevoerd? Open het en kies <b>Verwijderen</b>. Dat komt niet in de historie.</p>
+<p>De gezinsbeheerder kan bij <b>Instellingen → Functies</b> Herinneringen en Doorlenen uitzetten of eerst op Test zetten.</p>`,
+  },
 ];
 
 export const kbBySlug = slug => KB.find(a => a.slug === slug);

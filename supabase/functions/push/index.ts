@@ -1,9 +1,12 @@
-// Egg-sellent — meldingen versturen (Supabase Edge Function).
+// Thuis — meldingen versturen (Supabase Edge Function), voor Egg-sellent en Uitlenen.
 //
 // Aanroepen (POST, JSON):
 //   { "mode": "cron" }                                   elke 15 min via pg_cron: herinneringen die nu aan de beurt zijn
 //   { "mode": "team", "type": "absence", "date": "2026-11-24", "on": true }   teamgenoten laten weten (ingelogd)
-//   { "mode": "test" }                                   testmelding naar je eigen telefoon(s) (ingelogd)
+//   { "mode": "test", "app": "lending" }                 testmelding naar je eigen telefoon(s) (ingelogd; app optioneel)
+//
+// Eén rij per telefoon in push_subscriptions; prefs bevat de instellingen van beide apps:
+//   Egg-sellent { walkday, order, team }   Uitlenen { lend: { time } }
 //
 // Geheimen (Edge Functions → Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
 // SUPABASE_URL en SUPABASE_SERVICE_ROLE_KEY levert Supabase zelf.
@@ -60,6 +63,7 @@ async function deliver(sub: Sub, payload: Record<string, unknown>, kind?: string
 }
 
 async function cron() {
+  lendCache.clear(); lendSent.clear(); // de functie kan warm blijven tussen twee rondes
   const { data: subs } = await db.from("push_subscriptions").select("*");
   if (!subs?.length) return { subs: 0 };
   const teamIds = [...new Set(subs.map((s: Sub) => s.team_id))];
@@ -90,8 +94,57 @@ async function cron() {
       const body = d && d.advice != null ? `Advies voor week ${d.week}: ${d.advice} eieren.` : "Tijd om de eieren voor volgende week te bestellen.";
       results.push(await deliver(sub, { title: "Bestellen", body, tag: `order-${next}`, url: "./eggs/?v=order" }, "order", now.date));
     }
+    // Uitlenen: herinnering op het gekozen tijdstip, voor wat deze gebruiker regelt
+    if (p.lend && p.lend.time && inWindow(now.hm, p.lend.time)) {
+      const items = await lendDue(sub, now.date);
+      if (items.length) results.push(await deliver(sub, { title: "Uitlenen", body: lendText(items), tag: `lend-${now.date}`, url: "./lending/" }, "lend", now.date));
+    }
+  }
+  // Verstuurde herinneringen: volgende keer na het ritme; in de app staan ze bij "Even nagaan" tot iemand antwoordt.
+  for (const [day, items] of lendSent) for (const it of items) {
+    await db.from("lend_items").update({ remind_next: addDays(day, it.remind_days), reminded_on: day }).eq("id", it.id).is("returned_at", null);
   }
   return { subs: subs.length, results };
+}
+
+// Uitlenen — wat deze gebruiker in dit gezin moet nagaan (één keer per gebruiker per ronde opgehaald, ook met
+// meerdere telefoons). Niet als de app voor het gezin of voor deze gebruiker uit staat, of de functie Herinneringen.
+type LendItem = { id: string; what: string; from_name: string; to_name: string; since: string; remind_days: number };
+const lendCache = new Map<string, LendItem[]>();
+const lendSent = new Map<string, LendItem[]>();
+async function lendDue(sub: Sub, day: string): Promise<LendItem[]> {
+  const key = `${sub.user_id}|${sub.team_id}|${day}`;
+  if (lendCache.has(key)) return lendCache.get(key)!;
+  let list: LendItem[] = [];
+  const [{ data: app }, { data: member }, { data: access }, { data: platform }, { data: team }] = await Promise.all([
+    db.from("team_apps").select("enabled, settings").eq("team_id", sub.team_id).eq("app", "lending").maybeSingle(),
+    db.from("team_members").select("role").eq("team_id", sub.team_id).eq("user_id", sub.user_id).maybeSingle(),
+    db.from("team_member_apps").select("access, role").eq("team_id", sub.team_id).eq("user_id", sub.user_id).eq("app", "lending").maybeSingle(),
+    db.from("platform_apps").select("enabled").eq("app", "lending").maybeSingle(),
+    db.from("teams").select("disabled_at").eq("id", sub.team_id).maybeSingle(),
+  ]);
+  const feature = app?.settings?.features?.reminders ?? "on";
+  const isAdmin = member?.role === "admin" || access?.role === "admin";
+  const allowed = app?.enabled && member && (access?.access ?? member.role !== "child") && platform?.enabled !== false && team && !team.disabled_at
+    && feature !== "off" && (feature !== "test" || isAdmin);
+  if (allowed) {
+    const { data } = await db.from("lend_items").select("id, what, from_name, to_name, since, remind_days")
+      .eq("team_id", sub.team_id).eq("member_id", sub.user_id).eq("deleted", false).is("returned_at", null)
+      .not("remind_days", "is", null).lte("remind_next", day).order("since");
+    list = (data ?? []) as LendItem[];
+  }
+  lendCache.set(key, list);
+  if (list.length) lendSent.set(day, [...(lendSent.get(day) ?? []).filter((x) => !list.some((y) => y.id === x.id)), ...list]);
+  return list;
+}
+function lendText(items: LendItem[]) {
+  const one = (it: LendItem) => it.from_name && it.to_name ? `${it.what} (van ${it.from_name}) bij ${it.to_name}` : it.to_name ? `${it.what} bij ${it.to_name}` : `${it.what} van ${it.from_name}`;
+  if (items.length === 1) {
+    const it = items[0];
+    return it.to_name ? `Ligt ${one(it).replace(/ bij /, " nog bij ")}? Tik om af te vinken als het terug is.` : `Heb je ${it.what} van ${it.from_name} nog? Tik om af te vinken als je het hebt teruggegeven.`;
+  }
+  const list = items.slice(0, 3).map(one).join(", ");
+  return `${items.length} dingen om na te gaan: ${list}${items.length > 3 ? " en meer" : ""}.`;
 }
 
 async function asUser(req: Request) {
@@ -114,7 +167,10 @@ Deno.serve(async (req) => {
 
     if (body.mode === "test") {
       const { data: subs } = await db.from("push_subscriptions").select("*").eq("user_id", user.id);
-      const results = await Promise.all((subs ?? []).map((s: Sub) => deliver(s, { title: "Egg-sellent", body: "Meldingen werken. Vers aan de deur, slim gepland.", tag: "test", url: "./eggs/" })));
+      const msg = body.app === "lending"
+        ? { title: "Uitlenen", body: "Meldingen werken. Je krijgt een seintje als je iets moet nagaan.", tag: "test-lend", url: "./lending/" }
+        : { title: "Egg-sellent", body: "Meldingen werken. Vers aan de deur, slim gepland.", tag: "test", url: "./eggs/" };
+      const results = await Promise.all((subs ?? []).map((s: Sub) => deliver(s, msg)));
       return json({ subs: subs?.length ?? 0, results });
     }
 
@@ -124,7 +180,8 @@ Deno.serve(async (req) => {
       const { data: subs } = await db.from("push_subscriptions").select("*").eq("team_id", me.team_id).neq("user_id", user.id);
       const who = me.name || "Een teamgenoot";
       const text = body.on ? `${who}: geen ronde op ${fmtShort(body.date)}.` : `${who}: ${fmtShort(body.date)} gaat de ronde toch door.`;
-      const targets = (subs ?? []).filter((s: Sub) => s.prefs?.team !== false);
+      // alleen telefoons met meldingen van Egg-sellent (die hebben altijd de sleutel walkday), niet alleen Uitlenen
+      const targets = (subs ?? []).filter((s: Sub) => s.prefs && "walkday" in s.prefs && s.prefs.team !== false);
       const results = await Promise.all(targets.map((s: Sub) => deliver(s, { title: "Afwezigheid", body: text, tag: `abs-${body.date}`, url: "./eggs/?v=order" })));
       return json({ subs: targets.length, results });
     }

@@ -370,6 +370,26 @@ Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond e
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
 
+## Nieuwe app Uitlenen (v3.29.0)
+Doe dit **vóór** je v3.29.0 pusht. Eén nieuwe tabel; bestaande gegevens veranderen niet.
+
+1. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
+   Nieuw: `lend_items` (wat er is uitgeleend of geleend, met historie) en de trigger `lend_touch` (tijd van terugbrengen
+   van de server, wie het regelt moet lid zijn van het gezin). Alleen voor wie Uitlenen mag gebruiken (`has_app(team_id, 'lending')`).
+   Gewijzigd voor meldingen: de regel `push_own` op `push_subscriptions` laat nu ook Uitlenen toe (niet alleen
+   Egg-sellent), en de trigger `push_prefs_merge` voegt de instellingen van beide apps samen in `prefs`, zodat de ene
+   app die van de andere niet overschrijft. Controle: `select count(*) from lend_items;` → 0.
+2. **Functie `push` opnieuw uitrollen**: `npx supabase functions deploy push --project-ref istqegonfkfrkyddfajd --no-verify-jwt`.
+   Nieuw: herinneringen van Uitlenen in de ronde van elke 15 minuten (`egg-sellent-push`, geen nieuwe geplande taak nodig),
+   een testmelding voor Uitlenen, en de melding over afwezigheid gaat alleen nog naar telefoons met meldingen van Egg-sellent.
+3. Na de push: een gezinsbeheerder zet **Uitlenen** aan bij **Gezin → Apps** (kinderen per kind).
+
+Getest op een lokale Postgres (8 dec 2026): `schema.sql` twee keer achter elkaar zonder fouten; regel zonder naam
+geweigerd; wie het regelt buiten het gezin geweigerd; terugbrengen krijgt de tijd van de server en wie het deed;
+iemand buiten het gezin ziet niets, met de app uit ziet niemand iets; meldingen: Uitlenen alleen aanzetten lukt
+zonder Egg-sellent, en de instellingen van Egg-sellent (`walkday`, `team`) blijven staan als Uitlenen de zijne bewaart
+(en andersom). Nog niet getest tegen een kopie van productie (`scripts/prod-naar-lokaal.mjs`).
+
 ## Nieuwe app Boodschappen (v3.24.0)
 Doe dit **vóór** je v3.24.0 pusht. Alleen nieuwe tabellen; er verandert niets aan bestaande gegevens.
 

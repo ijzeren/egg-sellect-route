@@ -9,6 +9,7 @@ import { PROGRAMS } from '../training/programs.js';
 import { ratingOf, fmtStars } from '../recipes/recipe.js';
 import { dayItems, dueSoon, kindOf, externalItems } from '../agenda/plan.js';
 import { isStay, nights, declarationDue } from '../rentals/tax.js';
+import { tileStatus as lendTile } from '../lending/plan.js';
 import './features.js';
 
 const DSH = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -179,6 +180,19 @@ export const APPS = [
       const menu = featOn(account, storage, 'groceries', 'menu') ? (d.menu || []).filter(m => m.week === ws && !m.deleted).length : 0;
       const sub = menu ? plural(menu, 'gerecht', 'gerechten') + ' op het weekmenu' : '';
       return { line: open ? plural(open, 'boodschap', 'boodschappen') + ' op de lijst' : 'De lijst is leeg', sub };
+    },
+  },
+  {
+    id: 'lending',
+    name: 'Uitlenen',
+    route: 'lending/',
+    icon: '🤝',
+    about: 'Wat je uitleent of leent, en aan wie. Af en toe een herinnering, afvinken als het terug is.',
+    // Uit de kopie op de telefoon (lending/app.js): hoeveel er weg is, en wat je moet nagaan.
+    status({ today, account, storage }) {
+      const d = account && account.teamId ? storage.get('lending', `${account.teamId}:data`) : null;
+      if (!d) return { line: 'Uitgeleend en geleend', sub: '' };
+      return lendTile(d.items || [], account.userId, today, featOn(account, storage, 'lending', 'reminders'));
     },
   },
 ];

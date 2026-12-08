@@ -44,7 +44,7 @@ test('elke functie wordt in haar app nagevraagd, en features.js werkt offline', 
 
 test('de andere apps: features laden, elke functie navragen en een sectie Functies met schakelaars', () => {
   const apps = [...new Set(F.FEATURES.map(f => f.app))].filter(a => a !== 'eggs');
-  for (const app of ['training', 'recipes', 'agenda', 'finance', 'rentals', 'groceries']) assert.ok(apps.includes(app), `${app} heeft functies`);
+  for (const app of ['training', 'recipes', 'agenda', 'finance', 'rentals', 'groceries', 'lending']) assert.ok(apps.includes(app), `${app} heeft functies`);
   for (const app of apps) {
     const src = readFileSync(join(root, app, 'app.js'), 'utf8');
     assert.match(src, /import \{ appSettings \} from '\.\.\/shared\/app-settings\.js';/, `${app}: app-settings.js`);

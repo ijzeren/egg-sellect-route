@@ -1,7 +1,7 @@
 // Service worker van de familie-app (hub + alle apps eronder): offline werken en updates.
 // BIJ ELKE UPDATE: verhoog VERSION (en APP_VERSION in eggs/index.html als Egg-sellent verandert).
 // Nieuw bestand toegevoegd? Zet het in ASSETS, anders werkt het niet offline.
-const VERSION = '3.28.1';
+const VERSION = '3.29.0';
 const CACHE = 'familie-' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './icon-180.png', './icon-192.png', './icon-512.png',
@@ -15,6 +15,7 @@ const ASSETS = [
   './finance/', './finance/index.html', './finance/finance.css', './finance/app.js', './finance/money.js', './finance/import.js', './finance/payouts.js',
   './rentals/', './rentals/index.html', './rentals/rentals.css', './rentals/app.js', './rentals/tax.js', './rentals/year.js',
   './groceries/', './groceries/index.html', './groceries/groceries.css', './groceries/app.js', './groceries/plan.js', './groceries/prices.js',
+  './lending/', './lending/index.html', './lending/lending.css', './lending/app.js', './lending/plan.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -75,7 +76,7 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-// Meldingen (web push), nu alleen van Egg-sellent: tonen, en bij tikken de app openen op de juiste plek.
+// Meldingen (web push) van Egg-sellent en Uitlenen: tonen, en bij tikken de app openen op de juiste plek.
 // De push-functie op de server stuurde vroeger './' en './?v=order' (Egg-sellent stond toen op de root);
 // die wijzen we om naar eggs/.
 function notificationUrl(raw) {
