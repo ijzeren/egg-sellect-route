@@ -10,6 +10,12 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.29.1', date: '2026-12-09', title: 'Meer pakjes stroopwafels',
+    notes: [
+      { app: 'eggs', text: 'Stroopwafels aan de deur tel je nu met plus en min, zonder maximum. Meer dan 5 pakjes kan dus gewoon.' },
+    ],
+  },
+  {
     version: '3.29.0', date: '2026-12-08', title: 'Nieuwe app: Uitlenen',
     notes: [
       { app: 'lending', text: 'Nieuw: Uitlenen. Leg in een paar tikken vast wat je uitleent en aan wie, of wat je van iemand leent. Een beheerder zet de app aan bij Gezin → Apps.', kb: 'uitlenen' },

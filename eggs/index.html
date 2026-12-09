@@ -90,8 +90,6 @@ a.cell{text-decoration:none}
 .chip.abs{background:var(--red-s);color:var(--red);text-decoration:line-through;opacity:.9}
 .chips.grid7{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .chips.grid7 .chip{min-width:0;padding:0}
-.chips.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.chips.grid6 .chip{min-width:0;padding:0}
 .wafel-h{display:flex;gap:10px;align-items:flex-start}
 .wafel-h .i{color:var(--orange);margin-top:1px}
 .segc{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
@@ -108,7 +106,7 @@ a.cell{text-decoration:none}
 /* stepper */
 .stepper{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .stepper button{width:56px;height:56px;border-radius:50%;background:var(--fill);color:var(--tint);display:flex;align-items:center;justify-content:center}
-.stepper button:active{opacity:.5}
+.stepper button:active,.stepper button:disabled{opacity:.5}
 .stepper button .i{width:1.5rem;height:1.5rem;stroke-width:2.4}
 .stepper .val{flex:1;text-align:center}
 .stepper .val b{display:block;font:700 2.4rem/1 ui-rounded,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
@@ -275,7 +273,7 @@ html.pop::view-transition-old(root){animation-name:vt-out-r;z-index:2} html.pop:
 
 <script>
 'use strict';
-const APP_VERSION = '3.29.0';
+const APP_VERSION = '3.29.1';
 const KEY = 'eggselent-data-v1';
 const UIKEY = 'eggselent-ui-v1';
 
@@ -1091,7 +1089,10 @@ function periodHistory(){
 const soldIn = (T) => { const TE = addDays(T, 6); return sum(db.visits.filter(v => v.date >= T && v.date <= TE && DEC(v)), v => v.eggs || 0); };
 
 /* ---------- stroopwafels (niet elke week) ---------- */
-const WAFEL_CHIPS = [0, 1, 2, 3, 4, 5];
+// Pakjes aan de deur: plus/min zonder bovengrens. Bij aankondigen betekent leeg (null) "nog niet gevraagd" en 0 "wil geen".
+const wafelStepper = (k, cur) => `<div class="stepper"><button data-act="wafel" data-k="${k}" data-d="-1" aria-label="Eén pakje minder" ${k === 'wafels' && !cur ? 'disabled' : ''}>${I('minus')}</button>
+  <div class="val"><b class="num">${cur == null ? '–' : cur}</b><span>${cur == null ? 'nog niet gevraagd' : cur === 0 ? (k === 'wafels' ? 'pakjes' : 'wil geen') : cur === 1 ? 'pakje' : 'pakjes'}</span></div>
+  <button data-act="wafel" data-k="${k}" data-d="1" aria-label="Eén pakje meer">${I('plus')}</button></div>`;
 const stroopWeeks = () => (db.settings.stroopWeeks || []).slice().sort();
 const nextStroopAfter = D => stroopWeeks().find(w => w > weekStart(D)) || null;   // eerstvolgende stroopwafelweek ná de week van D
 const stroopLabel = W => `week ${isoWeek(W)} (${weekLabel(W)})`;
@@ -1439,12 +1440,12 @@ function vHouse(){
     if (wi.mode === 'announce') {
       const cur = v ? v.wafelsNext : (dr.wafelsNext ?? null);
       h += sec(`Stroopwafels · week ${isoWeek(wi.S)}`, grp(`<div class="cell stack"><div class="wafel-h">${I('info')}<span>Vertel het: in ${esc(stroopLabel(wi.S))} hebben we stroopwafels. Hoeveel pakjes wilt u dan?</span></div>
-        <div class="chips grid6">${WAFEL_CHIPS.map(n => chip(n === 0 ? 'Geen' : n, 'wafel', `data-k="wafelsNext" data-n="${n}"`, cur === n)).join('')}</div></div>`),
+        ${wafelStepper('wafelsNext', cur)}</div>`),
         cur == null ? 'Nog niet gevraagd. Dit telt niet als bezoek; noteer daarna gewoon de eieren.' : cur ? `Afgesproken: ${plural(cur, 'pakje', 'pakjes')} voor ${esc(stroopLabel(wi.S))}.` : 'Wil geen stroopwafels.');
     } else {
       const cur = v ? v.wafels : (dr.wafels ?? 0);
       h += sec('Stroopwafels · deze week', grp(`<div class="cell stack"><div class="wafel-h">${I('info')}<span>${wi.agreed ? `Afgesproken: <b>${plural(wi.agreed, 'pakje', 'pakjes')}</b>` : wi.agreed === 0 ? 'Wilde geen stroopwafels, maar vraag het gerust.' : 'Niets afgesproken. Vraag of ze pakjes willen.'}</span></div>
-        <div class="chips grid6">${WAFEL_CHIPS.map(n => chip(n === 0 ? 'Geen' : n, 'wafel', `data-k="wafels" data-n="${n}"`, n > 0 && cur === n)).join('')}</div></div>`),
+        ${wafelStepper('wafels', cur)}</div>`),
         cur ? `${plural(cur, 'pakje', 'pakjes')} verkocht.` : wi.agreed ? '"Zoals afgesproken" neemt de afgesproken pakjes mee.' : '');
     }
   }
@@ -2275,13 +2276,15 @@ document.addEventListener('click', e => {
     }
     case 'wafel': {
       // pakjes aan de deur: afgesproken voor de stroopwafelweek (wafelsNext) of verkocht (wafels)
-      const k = el.dataset.k, n = +el.dataset.n, v = curVisit();
+      // plus/min, geen bovengrens. Aankondigen: van "nog niet gevraagd" gaat min naar 0 (wil geen), 0 min weer naar niet gevraagd.
+      const k = el.dataset.k, d = +el.dataset.d, v = curVisit();
+      const step = c => c == null ? (d > 0 ? 1 : 0) : c + d < 0 ? (k === 'wafelsNext' ? null : 0) : c + d;
       if (v && v.status !== 'nothome') {
-        v[k] = k === 'wafelsNext' && v[k] === n ? null : n; v.ts = Date.now(); save(); render();
+        v[k] = step(v[k] ?? (k === 'wafels' ? 0 : null)); v.ts = Date.now(); save(); render();
       } else { // nog geen bezoek genoteerd: onthouden tot het bezoek genoteerd wordt (telt niet als bezoek)
         const dk = `${ui.id}_${ui.date}`; ui.wafelDraft = ui.wafelDraft || {};
         const cur = ui.wafelDraft[dk] || {};
-        cur[k] = k === 'wafelsNext' && cur[k] === n ? null : n; ui.wafelDraft[dk] = cur; saveUi(); render();
+        cur[k] = step(cur[k] ?? (k === 'wafels' ? 0 : null)); ui.wafelDraft[dk] = cur; saveUi(); render();
       }
       break;
     }
