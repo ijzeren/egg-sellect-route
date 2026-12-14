@@ -430,6 +430,15 @@ Niet thuis verandert de afspraak niet: het adres komt op de volgende loopdag ter
 <p><b>Afwezig?</b> Zet de dag bij Planning op afwezig. Klanten wiens vaste dag dan uitvalt, krijgen aan de deur het aanbod om voor 2 weken te nemen of een andere dag te kiezen.</p>`,
   },
   {
+    slug: 'eggs-adressen', app: 'eggs', title: 'Een adres weghalen of terugzetten', updated: '2026-12-14', version: '3.29.2',
+    body: `<p>Komt een adres niet meer langs? Open het adres bij <b>Route</b> en tik op <b>Weghalen</b>.</p>
+<ul><li>Het adres gaat uit de ronde, de route en de planning.</li>
+<li>De bezoeken blijven bewaard. Verkochte eieren blijven dus in de voorraad en de geschiedenis; de voorraad verandert niet.</li>
+<li>Zet je <b>Naam en e-mail ook wissen</b> aan, dan verdwijnen die gegevens. Dat kan niet terug. Straat en nummer blijven staan.</li></ul>
+<p>Weggehaalde adressen staan onderaan <b>Route</b> bij <b>Weggehaald</b>. Tik op <b>Terugzetten</b>: het adres komt achteraan de route. Een gewiste naam komt niet terug.</p>
+<p>Adressen die eerder <b>uitgesloten</b> waren, staan nu ook bij Weggehaald. De schakelaar Uitsluiten bestaat niet meer.</p>`,
+  },
+  {
     slug: 'eggs-besteladvies', app: 'eggs', title: 'Hoe werkt de planning en het besteladvies?', updated: '2026-11-30', version: '3.28.1',
     body: `<p><b>Planning</b> bestaat uit drie delen: wat er ligt, wat eraan komt en wat je moet bestellen.</p>
 <ul><li><b>Voorraad</b>: wat er nu ligt. Geleverd min kapot min verkocht (de verkoop komt vanzelf uit de ronde). De oudste eieren gaan eerst. Klopt het niet, tik op <b>Voorraad tellen</b> of <b>Voorraad corrigeren</b> (zie Voorraad bijhouden).</li>
@@ -452,9 +461,9 @@ De verwachte verkoop komt per adres uit de afspraken, de frequentie, de voorkeur
 <p>Gaat SumUp niet open? Dan meldt de app dat. Controleer of de SumUp-app op de telefoon staat. Egg-sellent houdt niet bij of er betaald is; dat zie je in SumUp.</p>`,
   },
   {
-    slug: 'eggs-voorraad', app: 'eggs', title: 'Voorraad bijhouden: leveringen, tellingen en correcties', updated: '2026-11-30', version: '3.28.1',
+    slug: 'eggs-voorraad', app: 'eggs', title: 'Voorraad bijhouden: leveringen, tellingen en correcties', updated: '2026-12-14', version: '3.29.2',
     body: `<p>De voorraad staat bij <b>Planning → Voorraad</b>. De app rekent hem zelf uit: geleverd, min kapot, min verkocht. <b>Elke verkoop gaat meteen van de voorraad af</b>, ook op de dag dat er een levering kwam. Bij de ronde zie je bovenaan hoeveel er nog op voorraad is.</p>
-<ul><li><b>Levering</b>: tik op <b>Levering van … ontvangen</b> en dan <b>Alles is binnen</b>. Vul daarna de kapotte eieren in. Je hoeft daarna niet te tellen.</li>
+<ul><li><b>Levering</b>: tik op <b>Levering van … ontvangen</b> en dan <b>Alles is binnen</b>. Vul daarna de kapotte eieren in (nooit meer dan er geleverd is). Alleen openen slaat nog niets op. Je hoeft daarna niet te tellen.</li>
 <li><b>Voorraad tellen</b>: zet de voorraad op wat er echt ligt. Kies <b>Vóór de ronde</b> (wat je daarna verkoopt, gaat er nog af) of <b>Na de ronde</b> (de verkoop van die dag is er al af). De app kiest zelf <b>Vóór de ronde</b> als er die dag nog niets verkocht is of net een levering binnenkwam. Het verschil met de berekening zie je meteen.</li>
 <li><b>Voorraad corrigeren</b>: eieren <b>eraf</b> (kapot, eigen gebruik, weggegeven) of <b>erbij</b> (gevonden), met een reden. Gebruik dit als je weet wat er gebeurd is; tel als je het niet weet.</li></ul>
 <p><b>Achteraf wijzigen</b>: bij <b>Leveringen, tellingen en correcties</b> tik je op een regel en pas je de datum, de aantallen of de kapotte eieren aan, of verwijder je hem. Een levering of correctie voor een eerdere dag voeg je toe en zet je op die datum. De voorraad en het besteladvies worden meteen opnieuw berekend.

@@ -370,6 +370,39 @@ Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond e
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
 
+## Voorraad: vaste tijdstippen en adres weghalen (v3.29.2)
+Doe dit **vóór** je v3.29.2 pusht. Alleen nieuwe kolommen en een trigger; bestaande gegevens veranderen niet en de app
+rekent nog precies zoals v3.29.1 (voorbereiding op de eenvoudige voorraad, R2).
+
+1. Eerst op een verse lokale kopie: `node scripts/prod-naar-lokaal.mjs`, daarna [`schema.sql`](schema.sql) via psql in de
+   container (twee keer mag), `npm test` en `node scripts/voorraad-vergelijk.mjs` (toont per gezin de voorraad per dag; de
+   poort kan nu nog niet falen, want niemand heeft v3.29.2).
+2. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
+   Nieuw: `visits.sold_at` (eerste invoer van de verkoop), `stock_events.at` (moment van een correctie; later ook tellingen),
+   `stock_events.dup_ok` (standaard `false`) en de trigger `times_guard` op `visits` en `stock_events`: een eerste `sold_at`
+   wordt nooit overschreven, en `sold_at`/`at` kunnen niet later zijn dan de serverklok. De trigger draait na `sync_row`
+   (alfabetisch), dus een oudere wijziging van een telefoon die offline was, wordt nog steeds genegeerd.
+   Controle: `select count(*) from visits where sold_at is not null;` → 0 en
+   `select tgname from pg_trigger where tgname = 'times_guard';` → 2 rijen.
+3. Push naar `main`. Telefoons halen bezoeken en voorraad één keer helemaal opnieuw op (`full3292`).
+
+**Terug:** `git revert` is genoeg; kolommen en trigger mogen blijven (oude app stuurt ze niet, de trigger doet niets bij
+leeg). Helemaal weg: `drop trigger times_guard on public.visits; drop trigger times_guard on public.stock_events;`
+(kolommen laten staan).
+
+**Daarna: R2 (eenvoudige voorraad) pas na de poort.** Wacht tot alle telefoons op v3.29.2 staan (een paar dagen ronde),
+maak een verse lokale kopie en draai `node scripts/voorraad-vergelijk.mjs` (zet `R1_DATE` in het script of geef
+`--r1 <datum van deze push>`). Het script stopt met exit-code 1 als, per gezin: (a) er in de laatste 14 dagen sinds R1
+verkoop is ingevoerd zonder `sold_at` (een telefoon op een oude versie), of (b) sinds R1 bezoeken met verkoop zijn
+weggegooid omdat een oude telefoon een adres verwijderde. Bij elke overtreding staat wie het deed: laat die telefoon
+bijwerken (app openen) en draai opnieuw. In R2 komt (c) erbij (verschil oud/nieuw zonder reden), via
+`scripts/lib/stock-new.mjs`. De oude berekening staat bevroren in `scripts/lib/stock-old.mjs`.
+
+Getest op een lokale Postgres 16 (14 dec 2026): `schema.sql` twee keer achter elkaar zonder fouten (ook met gegevens);
+eerste `sold_at` blijft staan bij een tweede telefoon; upsert zonder `sold_at` laat hem staan; `sold_at` en `at` in de
+toekomst worden servertijd; `at` bewust op null zetten kan; een oudere wijziging wordt door `sync_row` genegeerd;
+2 triggers. Nog niet getest tegen een kopie van productie (`scripts/prod-naar-lokaal.mjs`).
+
 ## Nieuwe app Uitlenen (v3.29.0)
 Doe dit **vóór** je v3.29.0 pusht. Eén nieuwe tabel; bestaande gegevens veranderen niet.
 

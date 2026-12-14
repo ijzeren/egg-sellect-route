@@ -10,6 +10,15 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.29.2', date: '2026-12-14', title: 'Adres weghalen zonder de voorraad te veranderen',
+    notes: [
+      { app: 'eggs', text: 'Een adres weghalen laat de verkochte eieren in de voorraad staan. Uitsluiten heet nu Weghalen: uitgesloten adressen vind je onderaan Route bij Weggehaald. Daar zet je ze ook terug.', kb: 'eggs-adressen' },
+      { app: 'eggs', text: 'Bij Weghalen kun je ook de naam en het e-mailadres wissen. Dat kan niet terug.', kb: 'eggs-adressen' },
+      { app: 'eggs', text: 'Levering ontvangen openen slaat niets meer op. Pas met Alles is binnen of een ingevuld aantal telt de levering mee. Kapot kan niet meer zijn dan geleverd.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'De app onthoudt nu wanneer een verkoop of correctie is ingevoerd. Dat is voor een eenvoudigere voorraad in een volgende versie; je merkt er nu nog niets van.' },
+    ],
+  },
+  {
     version: '3.29.1', date: '2026-12-09', title: 'Meer pakjes stroopwafels',
     notes: [
       { app: 'eggs', text: 'Stroopwafels aan de deur tel je nu met plus en min, zonder maximum. Meer dan 5 pakjes kan dus gewoon.' },

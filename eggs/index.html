@@ -76,6 +76,7 @@ a.cell{text-decoration:none}
 .btn:active{transform:scale(.97);opacity:.85}
 .btn.gray{background:var(--fill);color:var(--tint)}
 .btn.gray.red{color:var(--red)}
+.btn.danger{background:var(--red);color:#fff}
 .btn.big{min-height:56px;font-size:1.06rem;border-radius:14px}
 .btn:disabled{opacity:.4}
 .btn .i{width:1.25rem;height:1.25rem;stroke-width:2.2}
@@ -273,7 +274,7 @@ html.pop::view-transition-old(root){animation-name:vt-out-r;z-index:2} html.pop:
 
 <script>
 'use strict';
-const APP_VERSION = '3.29.1';
+const APP_VERSION = '3.29.2';
 const KEY = 'eggselent-data-v1';
 const UIKEY = 'eggselent-ui-v1';
 
@@ -404,14 +405,22 @@ let syncing = false, syncErr = null, syncTimer = null, renderDeferred = false;
 function hash(s){ let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + s.length.toString(36); }
 // ISO-tijden van telefoon en server (microseconden) vergelijkbaar maken
 const tsMs = s => s ? Date.parse(String(s).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T')) : 0;
+const sameTime = (a, b) => (a ? tsMs(a) : null) === (b ? tsMs(b) : null); // zelfde moment, ook als de server het anders schrijft
 
+// v3.29.2: nieuwe velden (sold_at, at, dup_ok) alleen meesturen als ze op deze telefoon echt gezet zijn. Nooit afleiden
+// voor bestaande rijen en nooit null (behalve een bewust gewiste at): de server laat een ontbrekende sleutel staan,
+// en rijen zonder nieuwe velden geven precies dezelfde rij (en hash) als v3.29.1, dus geen herpush-golf.
 function syncRecords(){
   const out = [];
   db.addresses.forEach((a, i) => out.push(['addresses', a.id, { id: a.id, street: a.street || '', number: a.number || '', name: a.name || '', email: a.email || '', freq: freqOf(a), note: a.note || '', pref_days: a.prefDays || [], sort: i, excluded: !!a.excluded }]));
-  for (const v of db.visits) out.push(['visits', v.id, { id: v.id, address_id: v.addressId, date: v.date, status: v.status, eggs: v.eggs || 0, next_date: v.nextDate || null, next_eggs: v.nextEggs ?? null, next_manual: !!v.nextManual, note: v.note || '', double: !!v.double, offered: !!v.offered, wafels: v.wafels || 0, wafels_next: v.wafelsNext ?? null }]);
+  for (const v of db.visits) out.push(['visits', v.id, { id: v.id, address_id: v.addressId, date: v.date, status: v.status, eggs: v.eggs || 0, next_date: v.nextDate || null, next_eggs: v.nextEggs ?? null, next_manual: !!v.nextManual, note: v.note || '', double: !!v.double, offered: !!v.offered, wafels: v.wafels || 0, wafels_next: v.wafelsNext ?? null, ...(v.soldAt ? { sold_at: v.soldAt } : {}) }]);
   for (const d of db.absences) out.push(['absences', d, { date: d }]);
   for (const [w, n] of Object.entries(db.orders)) out.push(['orders', w, { week_start: w, amount: n }]);
-  for (const e of db.stock || []) out.push(['stock_events', e.id, { id: e.id, date: e.date, kind: e.kind, ordered: e.ordered ?? null, delivered: e.delivered ?? null, broken: e.broken || 0, counted: e.counted ?? null, box6: e.box6 ?? null, box10: e.box10 ?? null, moment: e.moment || null, qty: e.qty ?? null, note: e.note || '' }]);
+  for (const e of db.stock || []) {
+    if (isEmptyEv(e) && !H['stock_events:' + e.id]) continue; // net aangemaakt en nog leeg: pas sturen als er iets in staat
+    out.push(['stock_events', e.id, { id: e.id, date: e.date, kind: e.kind, ordered: e.ordered ?? null, delivered: e.delivered ?? null, broken: e.broken || 0, counted: e.counted ?? null, box6: e.box6 ?? null, box10: e.box10 ?? null, moment: e.moment || null, qty: e.qty ?? null, note: e.note || '',
+      ...('at' in e ? { at: e.at ?? null } : {}), ...(e.dupOk ? { dup_ok: true } : {}) }]);
+  }
   out.push(['settings', 'team', { walk_days: db.settings.walkDays, order_round: db.settings.orderRound || 1, absence_script: db.settings.absenceScript || '', margin_pct: db.settings.marginPct ?? 10, order_dow: db.settings.orderDow ?? 5, delivery_dow: db.settings.deliveryDow ?? 3, stroop_weeks: (db.settings.stroopWeeks || []).slice().sort(), stroop_lead: db.settings.stroopLead ?? 2 }]);
   return out;
 }
@@ -608,15 +617,26 @@ async function push(){
     if (isAdmin()) await api(`/rest/v1/teams?id=eq.${S.team.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: Object.assign({}, st.row, { settings_updated_at: st.u }) });
     done(st);
   }
-  for (const t of TABLES) for (const del of [false, true]) {
-    const list = entries.filter(e => e.t === t && !!e.del === del);
-    for (let i = 0; i < list.length; i += 500) {
-      const chunk = list.slice(i, i + 500);
-      await api(`/rest/v1/${t}?on_conflict=${CONFLICT[t]}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: chunk.map(e => Object.assign({}, e.row, { team_id: S.team.id, updated_at: e.u, deleted: del })) });
-      chunk.forEach(done); saveS();
-    }
+  for (const { t, del, chunk } of pushChunks(entries)) {
+    await api(`/rest/v1/${t}?on_conflict=${CONFLICT[t]}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: chunk.map(e => Object.assign({}, e.row, { team_id: S.team.id, updated_at: e.u, deleted: del })) });
+    chunk.forEach(done); saveS();
   }
+}
+// Per tabel, verwijderd of niet, en per set sleutels van de rij; elk stuk hooguit 500 rijen. De server weigert een
+// bulk-upsert met verschillende sleutels per rij (PGRST102), en zo blijft een ontbrekende sleutel (bijv. sold_at) staan.
+function pushChunks(entries){
+  const out = [];
+  for (const t of TABLES) for (const del of [false, true]) {
+    const groups = new Map();
+    for (const e of entries) if (e.t === t && !!e.del === del) {
+      const k = Object.keys(e.row).sort().join(',');
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(e);
+    }
+    for (const list of groups.values()) for (let i = 0; i < list.length; i += 500) out.push({ t, del, chunk: list.slice(i, i + 500) });
+  }
+  return out;
 }
 async function pull(){
   const tid = S.team.id;
@@ -651,8 +671,10 @@ async function pull(){
   // v3.25: voorraad één keer helemaal opnieuw ophalen. Een telefoon op een oudere versie kan een telling al hebben
   // opgehaald zonder 'moment' (vóór/na de ronde) en zou die anders nooit meer binnenkrijgen.
   const fullStock = !!S.lastPull && !S.stockFull325;
+  // v3.29.2: bezoeken en voorraad één keer helemaal opnieuw ophalen, zodat sold_at, at en dup_ok overal binnenkomen.
+  const fullTimes = !!S.lastPull && !S.full3292;
   for (const t of TABLES) {
-    const sinceT = t === 'stock_events' && fullStock ? null : since;
+    const sinceT = (t === 'stock_events' && fullStock) || ((t === 'visits' || t === 'stock_events') && fullTimes) ? null : since;
     for (let off = 0; ; off += 1000) {
       const rows = await api(`/rest/v1/${t}?team_id=eq.${tid}${sinceT ? '&server_ts=gt.' + encodeURIComponent(sinceT) : ''}&order=server_ts.asc&limit=1000&offset=${off}`);
       for (const r of rows) { if (mergeRow(t, r)) changed = true; if (!maxTs || tsMs(r.server_ts) > tsMs(maxTs)) maxTs = r.server_ts; }
@@ -661,7 +683,7 @@ async function pull(){
   }
   if (changed) sortAddresses();
   S.lastPull = maxTs || team.server_ts; // servertijd, niet de klok van de telefoon
-  S.stockFull325 = true;
+  S.stockFull325 = true; S.full3292 = true;
   saveS();
   if (changed) { save(true, true); safeRender(); }
 }
@@ -684,8 +706,10 @@ function mergeRow(t, r){
     const i = db.visits.findIndex(v => v.id === r.id);
     if (r.deleted) { if (i < 0) return false; db.visits.splice(i, 1); return true; }
     const v = { id: r.id, addressId: r.address_id, date: r.date, status: r.status, eggs: r.eggs, nextDate: r.next_date, nextEggs: r.next_eggs, nextManual: r.next_manual, note: r.note, double: r.double, offered: r.offered, wafels: r.wafels || 0, wafelsNext: r.wafels_next ?? null, ts: tsMs(r.updated_at) };
-    if (i >= 0 && ['addressId', 'date', 'status', 'eggs', 'nextDate', 'nextEggs', 'nextManual', 'note', 'double', 'offered', 'wafels', 'wafelsNext'].every(k => (db.visits[i][k] ?? null) === (v[k] ?? null))) return false;
-    if (i < 0) db.visits.push(v); else db.visits[i] = Object.assign(db.visits[i], v);
+    if (r.sold_at) v.soldAt = r.sold_at; // leeg = afwezig (zo blijft de rij gelijk aan die van v3.29.1)
+    if (i >= 0 && ['addressId', 'date', 'status', 'eggs', 'nextDate', 'nextEggs', 'nextManual', 'note', 'double', 'offered', 'wafels', 'wafelsNext'].every(k => (db.visits[i][k] ?? null) === (v[k] ?? null))
+      && sameTime(db.visits[i].soldAt, v.soldAt)) return false;
+    if (i < 0) db.visits.push(v); else { db.visits[i] = Object.assign(db.visits[i], v); if (!v.soldAt) delete db.visits[i].soldAt; }
     return true;
   }
   if (t === 'absences') {
@@ -702,7 +726,10 @@ function mergeRow(t, r){
     const i = db.stock.findIndex(e => e.id === r.id);
     if (r.deleted) { if (i < 0) return false; db.stock.splice(i, 1); return true; }
     const e = { id: r.id, date: r.date, kind: r.kind, ordered: r.ordered, delivered: r.delivered, broken: r.broken || 0, counted: r.counted, box6: r.box6 ?? null, box10: r.box10 ?? null, moment: r.moment || null, qty: r.qty ?? null, note: r.note || '' };
-    if (i >= 0 && Object.keys(e).every(k => (db.stock[i][k] ?? null) === (e[k] ?? null))) return false;
+    if (r.at) e.at = r.at;          // leeg = afwezig
+    if (r.dup_ok) e.dupOk = true;   // alleen als het gezet is
+    if (i >= 0 && Object.keys(e).every(k => k === 'at' || (db.stock[i][k] ?? null) === (e[k] ?? null))
+      && sameTime(db.stock[i].at, e.at) && !!db.stock[i].dupOk === !!e.dupOk) return false;
     if (i < 0) db.stock.push(e); else db.stock[i] = e;
     return true;
   }
@@ -997,7 +1024,7 @@ function stockAt(asOf){
       day.counted += diff;
       if (diff < 0) { loss -= diff; take(-diff); } else if (diff > 0) { found += diff; add({ id: c.id, date: d, net: diff, left: diff, extra: true }); }
     };
-    for (const e of dels) if (e.date === d) { const net = Math.max(0, (e.delivered || 0) - (e.broken || 0)); broken += e.broken || 0; day.inn += net; day.broken += e.broken || 0; add({ id: e.id, date: d, net, left: net }); }
+    for (const e of dels) if (e.date === d) { const net = Math.max(0, (e.delivered || 0) - (e.broken || 0)), bk = Math.min(e.broken || 0, e.delivered || 0); broken += bk; day.inn += net; day.broken += bk; add({ id: e.id, date: d, net, left: net }); }
     for (const c of counts) if (c.date === d && c.moment === 'start') count(c);
     if (s1) { sold += s1; day.sold = s1; take(s1); }
     for (const a of adjs) if (a.date === d) {
@@ -1044,6 +1071,8 @@ function expectedBetween(from, to){
 const nextOnDow = (from, d, incl) => { for (let i = incl ? 0 : 1; i < 15; i++) { const x = addDays(from, i); if (dow(x) === d) return x; } return from; };
 // Lege levering: niets besteld en niets geleverd (bijv. "Levering toevoegen" niet afgemaakt). Telt nergens mee.
 const isEmptyDelivery = e => e.kind === 'delivery' && e.delivered == null && !((e.ordered || 0) > 0);
+// Invoer zonder inhoud (net geopend en nog niets ingevuld): wordt bij sluiten weggegooid en niet naar de server gestuurd.
+const isEmptyEv = e => isWafelEv(e) ? (e.kind === 'wafelin' ? e.delivered == null : e.counted == null) : isBoxEv(e) ? e.box6 == null && e.box10 == null : e.kind === 'count' ? e.counted == null : e.kind === 'adjust' ? !e.qty : isEmptyDelivery(e);
 // Leveringen die nog niet in de voorraad zitten: besteld (geleverd nog leeg), of geleverd met een datum na vandaag
 const incoming = T => stockEvents().filter(e => e.kind === 'delivery' && (e.delivered == null ? (e.ordered || 0) > 0 && e.date >= T : e.date > T)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 const incomingQty = e => e.delivered != null ? Math.max(0, e.delivered - (e.broken || 0)) : (e.ordered || 0);
@@ -1387,7 +1416,7 @@ function vHouse(){
   if (prefs.length) sub.push('voorkeur ' + prefs.map(d => DAYS[d]).join(' / '));
   let badges = item ? item.badges.map(b => `<span class="badge ${b[0] === 'bad' ? 'red' : b[0] === 'info' ? 'blue' : 'gray'}">${esc(b[1])}</span>`).join('') : '';
   if (pos < 0 && item && item.reason) badges += `<span class="badge gray">${esc(item.reason)}</span>`;
-  if (a.excluded) badges += '<span class="badge red">Uitgesloten van de route</span>';
+  if (a.excluded) badges += '<span class="badge red">Weggehaald</span>';
   h += `<div class="addr"><h1 tabindex="-1">${esc(label(a))}</h1>${sub.length ? `<div class="sub">${sub.join(' · ')}</div>` : ''}${badges ? `<div>${badges}</div>` : ''}</div>`;
   if (a.note) h += `<div class="callout">${I('note')}<div>${esc(a.note)}</div></div>`;
   if (a.email) h += `<div class="mb">${grp(`<a class="cell" href="mailto:${esc(a.email)}" style="text-decoration:none"><span class="ico" style="background:var(--blue)">${I('mail')}</span><span class="tx"><span class="tt" style="color:var(--tint)">${esc(a.email)}</span></span>${chev()}</a>`)}</div>`;
@@ -1812,7 +1841,7 @@ function sheetStock(){
     h += sec('Besteld', grp(`<label class="cell field"><span class="fl">Besteld</span>${num('st_ordered', e.ordered, 'aantal')}</label>`),
       e.delivered == null ? (future ? `Onderweg: komt ${n === 1 ? 'morgen' : `over ${n} dagen`}. Telt mee in het besteladvies.` : 'Nog niet ontvangen. Vul hieronder in wat er kwam.') : '');
     h += sec('Ontvangen', grp(`<label class="cell field"><span class="fl">Geleverd</span>${num('st_delivered', e.delivered, 'nog niet')}</label>
-      <label class="cell field"><span class="fl">Kapot</span>${num('st_broken', e.broken || '', '0')}</label>
+      <label class="cell field"><span class="fl">Kapot</span>${num('st_broken', e.broken || '', '0').replace('min="0"', `min="0"${e.delivered != null ? ` max="${e.delivered}"` : ''}`)}</label>
       ${e.delivered != null ? `<div class="cell"><span class="tx"><span class="tt">Netto erbij</span></span><span class="tr num"><b style="color:var(--label)">${Math.max(0, (e.delivered || 0) - (e.broken || 0))}</b></span></div>` : ''}
       ${e.delivered == null && (e.ordered || 0) > 0 ? `<button class="cell tint" data-act="stockall"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Alles is binnen: ${e.ordered}</span><span class="st">Daarna kun je kapotte eieren invullen</span></span></button>` : ''}`),
       future && e.delivered != null ? `Telt pas mee in de voorraad op ${esc(fmtLong(e.date))}; tot dan als onderweg.` : 'Vul in als de levering binnen is. Kapotte eieren gaan van de levering af.');
@@ -1829,48 +1858,53 @@ function sheetStock(){
 
 /* ---------- Route ---------- */
 function vRoute(){
-  const n = db.addresses.length, ex = db.addresses.filter(a => a.excluded).length;
+  const list = activeAddrs(), n = list.length, removed = db.addresses.filter(a => a.excluded);
   const editing = !!ui.routeEdit && n > 0;
   if (ui.sel && n) return vRouteSelect();
   let h = navBar({ left: n ? `<button class="nb ${editing ? 'bold' : ''}" data-act="routeedit">${editing ? 'Gereed' : 'Wijzig'}</button>` : '', right: `${syncButton()}<button class="nb" data-act="new" aria-label="Adres toevoegen">${I('plus')}</button>` });
-  h += '<main>' + largeTitle('Route', n ? `${plural(n, 'adres', 'adressen')}${ex ? ` · ${ex} uitgesloten` : ''}` : '');
+  h += '<main>' + largeTitle('Route', n ? plural(n, 'adres', 'adressen') : '');
   h += sec('', grp(`<button class="cell" data-act="bulk"><span class="ico" style="background:var(--tint)">${I('paste')}</span><span class="tx"><span class="tt">Lijst plakken</span><span class="st">Hele route in één keer invoeren</span></span>${chev()}</button>`
     + (n > 1 ? `<button class="cell" data-act="selstart"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Reeks wijzigen</span><span class="st">Voorkeursdag of frequentie voor een stuk van de route</span></span>${chev()}</button>` : '')));
   if (!n) h += `<div class="empty">${I('map')}<h2>Nog geen adressen</h2><p>Plak de looproute in de volgorde waarin jullie lopen, of voeg adressen één voor één toe met +.</p></div>`;
   else {
-    h += sec('Loopvolgorde', grp(db.addresses.map((a, i) => {
+    h += sec('Loopvolgorde', grp(list.map((a, i) => {
       const meta = [];
       if (a.prefDays && a.prefDays.length) meta.push(a.prefDays.slice().sort(byMon).map(d => DSH[d]).join('/'));
       if (freqOf(a) > 1) meta.push(`om de ${freqOf(a)} wkn`);
       if (a.name) meta.push(esc(a.name));
-      if (a.excluded) meta.unshift('<span class="badge red">uitgesloten</span>');
       const txt = `<span class="no">${i + 1}</span><span class="tx"><span class="tt">${esc(label(a))}</span>${meta.length ? `<span class="st one">${meta.join(' · ')}</span>` : ''}</span>`;
-      if (editing) return `<div class="cell ind ${a.excluded ? 'dim' : ''}">${txt}
+      if (editing) return `<div class="cell ind">${txt}
         <button class="nb" data-act="up" data-id="${a.id}" ${i ? '' : 'disabled style="opacity:.25"'} aria-label="${esc(label(a))} omhoog">${I('arrowUp')}</button>
         <button class="nb" data-act="down" data-id="${a.id}" ${i < n - 1 ? '' : 'disabled style="opacity:.25"'} aria-label="${esc(label(a))} omlaag">${I('arrowDown')}</button></div>`;
-      return `<button class="cell ind ${a.excluded ? 'dim' : ''}" data-act="edit" data-id="${a.id}">${txt}${chev()}</button>`;
+      return `<button class="cell ind" data-act="edit" data-id="${a.id}">${txt}${chev()}</button>`;
     }).join('')), editing ? 'Verplaats met de pijlen. Grote verschuivingen: open het adres en kies "Plek in de route".' : 'Tik op een adres om het te wijzigen.');
+  }
+  // Weggehaalde adressen (en adressen die vóór v3.29.2 uitgesloten waren): niet meer in de route, wel in de geschiedenis
+  if (removed.length) {
+    h += `<section class="sec"><button class="sec-h tog ${ui.showRemoved ? 'open' : ''}" data-act="toggleremoved" aria-expanded="${!!ui.showRemoved}">Weggehaald <span class="stat">${removed.length}</span>${I('chevR', 'sm')}</button>`;
+    if (ui.showRemoved) h += grp(removed.map(a => `<div class="cell"><span class="tx"><span class="tt">${esc(label(a))}</span>${a.name ? `<span class="st one">${esc(a.name)}</span>` : ''}</span>
+      <button class="nb" data-act="restoreaddr" data-id="${a.id}">Terugzetten</button></div>`).join('')) + '<p class="sec-f">Verkochte eieren blijven in de voorraad en de geschiedenis. Terugzetten zet het adres achteraan de route.</p>';
+    h += '</section>';
   }
   return h + '</main>' + tabs('route');
 }
 
 // Een reeks adressen kiezen: tik op het eerste en het laatste adres, alles ertussen hoort erbij
 function selRange(){
-  const s = ui.sel || {}, i = db.addresses.findIndex(a => a.id === s.from);
+  const s = ui.sel || {}, all = activeAddrs(), i = all.findIndex(a => a.id === s.from);
   if (i < 0) return [];
-  const j = s.to ? db.addresses.findIndex(a => a.id === s.to) : i;
+  const j = s.to ? all.findIndex(a => a.id === s.to) : i;
   const lo = Math.min(i, j < 0 ? i : j), hi = Math.max(i, j < 0 ? i : j);
-  return db.addresses.slice(lo, hi + 1);
+  return all.slice(lo, hi + 1);
 }
 function vRouteSelect(){
   const list = selRange(), ids = new Set(list.map(a => a.id)), s = ui.sel;
   let h = navBar({ left: '<button class="nb" data-act="selcancel">Annuleer</button>', title: list.length ? plural(list.length, 'adres', 'adressen') : 'Kies een reeks' }) + '<main>';
   const hint = !s.from ? 'Tik op het <b>eerste</b> adres van de reeks.' : !s.to ? `Tik nu op het <b>laatste</b> adres. Begint bij ${esc(label(list[0]))}.` : `Van ${esc(label(list[0]))} t/m ${esc(label(list[list.length - 1]))}. Tik opnieuw om een nieuwe reeks te kiezen.`;
-  h += sec('', grp(db.addresses.map((a, i) => {
+  h += sec('', grp(activeAddrs().map((a, i) => {
     const meta = [];
     if (a.prefDays && a.prefDays.length) meta.push(a.prefDays.slice().sort(byMon).map(d => DSH[d]).join('/'));
     if (freqOf(a) > 1) meta.push(`om de ${freqOf(a)} wkn`);
-    if (a.excluded) meta.unshift('<span class="badge red">uitgesloten</span>');
     const on = ids.has(a.id);
     return `<button class="cell ind ${on ? 'sel' : ''}" data-act="selrow" data-id="${a.id}" aria-pressed="${on}"><span class="no">${i + 1}</span><span class="tx"><span class="tt">${esc(label(a))}</span>${meta.length ? `<span class="st one">${meta.join(' · ')}</span>` : ''}</span><span class="selm">${on ? I('check') : ''}</span></button>`;
   }).join('')));
@@ -1892,6 +1926,17 @@ function sheetRange(){
   h += sec('Frequentie', grp(`<div class="cell stack">${freqSeg(r.freq).replace(/data-act="freq"/g, 'data-act="rangefreq"')}</div>`), r.freq == null ? 'Niet gekozen: de frequentie blijft per adres zoals hij is.' : '');
   const n = rangeTargets(list, r).length;
   h += `<div class="sec"><button class="btn big" data-act="rangeapply" ${n ? '' : 'disabled style="opacity:.4"'}>${n ? `Pas toe op ${plural(n, 'adres', 'adressen')}` : 'Niets te wijzigen'}</button></div>`;
+  return h + '</div>';
+}
+// Adres weghalen: uit de route, de ronde en de planning. Bezoeken blijven, dus de voorraad verandert niet.
+function sheetRemove(){
+  const a = byId(ui.id);
+  if (!a) { ui.sheet = null; return ''; }
+  const sold = sum(visitsOf(a.id).filter(DEC), v => v.eggs || 0), personal = !!(a.name || a.email);
+  let h = `<div class="sheet-h"><button class="nb" data-act="closesheet">Annuleer</button><div class="nav-t">Weghalen</div><div class="nav-r"></div></div><div class="sheet-c">`;
+  h += sec('', grp(`<div class="cell"><span class="tx"><span class="tt">${esc(label(a))} weghalen?</span><span class="st">${sold ? `De ${sold} eieren die hier verkocht zijn, blijven in de voorraad en de geschiedenis.` : 'Het adres gaat uit de ronde, de route en de planning.'} Terugzetten kan later, onderaan Route bij Weggehaald.</span></span></div>`
+    + (personal ? `<div class="cell"><span class="tx"><span class="tt">Naam en e-mail ook wissen</span><span class="st">Kan niet terug.</span></span>${toggleBtn(ui.removeWipe, 'removewipe', '', 'Naam en e-mail ook wissen')}</div>` : '')));
+  h += `<div class="sec"><button class="btn big danger" data-act="removego">Weghalen</button></div>`;
   return h + '</div>';
 }
 // Welke adressen in de reeks echt veranderen
@@ -1917,8 +1962,8 @@ function prefToggles(act, cur){
 function vEdit(){
   const isNew = !ui.id, a = isNew ? (ui.draft ||= { street: '', number: '', name: '', email: '', freq: 1, note: '', prefDays: [], pos: db.addresses.length + 1 }) : byId(ui.id);
   if (!a) { ui.view = 'route'; return vRoute(); }
-  const idx = isNew ? (a.pos || db.addresses.length + 1) : db.addresses.indexOf(a) + 1;
-  const max = db.addresses.length + (isNew ? 1 : 0);
+  const act = activeAddrs(), idx = isNew ? (a.pos || act.length + 1) : act.indexOf(a) + 1;
+  const max = act.length + (isNew ? 1 : 0);
   const streets = [...new Set(db.addresses.map(x => x.street))];
   let h = navBar({ left: backBtn('editback', ui.from === 'house' ? 'Terug' : 'Route'), title: isNew ? 'Nieuw adres' : 'Adres', right: isNew ? '<button class="nb bold" data-act="addone">Voeg toe</button>' : '<button class="nb bold" data-act="editback">Gereed</button>' }) + '<main>';
   h += sec('Adres', grp(`<label class="cell field"><span class="fl">Straat</span><input type="text" data-field="street" list="streets" value="${esc(a.street)}" autocomplete="off" placeholder="Dorpsstraat"></label>
@@ -1929,14 +1974,15 @@ function vEdit(){
   h += sec('Vaste notitie', grp(`<div class="cell"><textarea class="ta" data-field="note" placeholder="bijv. achterdeur gebruiken, hond">${esc(a.note)}</textarea></div>`));
   h += sec('Frequentie', grp(`<div class="cell stack">${freqSeg(freqOf(a))}</div>`), 'Hoe vaak dit adres eieren krijgt. Een uitzondering spreek je per bezoek af bij "Volgende keer".');
   h += sec('Voorkeursdag', grp(`<div class="cell stack">${prefToggles('prefday', a.prefDays)}</div>`), (a.prefDays || []).length ? 'Lukt het die dag niet, dan schuift het adres door naar de volgende loopdag.' : 'Geen voorkeur: staat op elke loopdag tot het die week gedaan is.');
-  h += sec('', grp(`<label class="cell field"><span class="fl">Plek in route</span><input type="number" data-field="pos" value="${idx}" min="1" max="${max}" inputmode="numeric"></label>`));
-  if (!isNew) h += sec('', grp(`<div class="cell"><span class="ico" style="background:var(--red)">${I('x')}</span><span class="tx"><span class="tt">Uitsluiten</span><span class="st">${a.excluded ? 'Komt niet meer in de ronde' : 'Komt niet meer langs'}</span></span>${toggleBtn(a.excluded, 'toggleexcl', '', 'Uitsluiten')}</div>`), 'Later weer aan te zetten; de geschiedenis blijft bewaard.');
+  if (!a.excluded) h += sec('', grp(`<label class="cell field"><span class="fl">Plek in route</span><input type="number" data-field="pos" value="${idx}" min="1" max="${max}" inputmode="numeric"></label>`));
   if (isNew) h += `<div class="sec"><button class="btn big" data-act="addone">Voeg toe</button><p class="sec-f">Daarna blijft de straat staan, zodat je meteen het volgende nummer kunt invoeren.</p></div>`;
   else {
     const vs = visitsOf(a.id).slice().reverse();
     h += sec('Geschiedenis', grp(vs.length ? vs.slice(0, 30).map(x => `<div class="cell"><span class="tx"><span class="tt">${esc(fmtShort(x.date))}${pd(x.date).getFullYear() !== new Date().getFullYear() ? ' ' + pd(x.date).getFullYear() : ''}</span>${x.note ? `<span class="st">${esc(x.note)}</span>` : ''}</span>
       <span class="tr">${x.status === 'nothome' ? 'niet thuis' : (x.status === 'none' ? 'geen' : x.eggs + ' eieren') + (x.nextDate ? ` → ${x.nextEggs ?? 0}` : '')}</span></div>`).join('') : '<div class="cell"><span class="st">Nog geen bezoeken.</span></div>'));
-    h += sec('', grp('<button class="cell red center" data-act="delete">Adres verwijderen</button>'), 'Verwijderen haalt ook de geschiedenis weg.');
+    h += a.excluded
+      ? sec('', grp('<button class="cell tint center" data-act="restoreaddr">Terugzetten</button>'), 'Weggehaald: staat niet in de route. Terugzetten zet het adres achteraan de route.')
+      : sec('', grp('<button class="cell red center" data-act="removeaddr">Weghalen</button>'), 'Het adres gaat uit de ronde, de route en de planning. Verkochte eieren blijven in de voorraad en de geschiedenis.');
   }
   return h + '</main>';
 }
@@ -2118,7 +2164,7 @@ function go(view, extra){
 function onScroll(){ const n = document.getElementById('nav'); if (n) n.classList.toggle('scrolled', window.scrollY > 4); }
 window.addEventListener('scroll', onScroll, { passive: true });
 
-const SHEETS = { next: sheetNext, stock: sheetStock, range: sheetRange };
+const SHEETS = { next: sheetNext, stock: sheetStock, range: sheetRange, remove: sheetRemove };
 function renderSheet(){
   const host = document.getElementById('sheet');
   const html = ui.sheet && SHEETS[ui.sheet] ? SHEETS[ui.sheet]() : '';
@@ -2135,7 +2181,7 @@ function openSheet(name){ ui.sheet = name; renderSheet(); }
 function closeSheet(){
   if (ui.sheet === 'stock') {
     const e = stockEvents().find(x => x.id === ui.stockId);
-    if (e && (isWafelEv(e) ? (e.kind === 'wafelin' ? e.delivered == null : e.counted == null) : isBoxEv(e) ? e.box6 == null && e.box10 == null : e.kind === 'count' ? e.counted == null : e.kind === 'adjust' ? !e.qty : isEmptyDelivery(e))) { db.stock = db.stock.filter(x => x !== e); save(true); }
+    if (e && isEmptyEv(e)) { db.stock = db.stock.filter(x => x !== e); save(true); }
   }
   ui.sheet = null; renderSheet(); render();
 }
@@ -2168,6 +2214,7 @@ function setVisit(patch, id, quiet){
   const ag = lastDecisive(visitsOf(a.id), D);
   let v = db.visits.find(x => x.addressId === id && x.date === D);
   if (!v) { v = { id: `${a.id}_${D}`, addressId: a.id, date: D, status: 'sold', eggs: 0, nextDate: null, nextEggs: null, nextManual: false, note: '', wafels: 0, wafelsNext: null }; db.visits.push(v); }
+  const hadSale = DEC(v) && v.eggs > 0; // al verkoop ingevoerd: bewerken, dan geen nieuw tijdstip
   // stroopwafels die al gekozen waren voordat het bezoek genoteerd werd
   const dk = `${id}_${D}`, dr = ui.wafelDraft && ui.wafelDraft[dk];
   if (dr) { Object.assign(v, dr); delete ui.wafelDraft[dk]; saveUi(); }
@@ -2181,6 +2228,8 @@ function setVisit(patch, id, quiet){
     if (!v.nextManual) v.nextEggs = v.eggs > 0 ? v.eggs : agEggs(ag);
     if (v.nextEggs == null) v.nextEggs = 0;
   }
+  // moment van de eerste invoer van de verkoop (voor de voorraad); nooit overschrijven, ook niet bij bewerken
+  if (!hadSale && DEC(v) && v.eggs > 0 && !v.soldAt) v.soldAt = new Date().toISOString();
   save(quiet);
   if (!quiet) render();
   return v;
@@ -2221,11 +2270,19 @@ function step(dir){
   else if (dir > 0) { const p = plan(ui.date); go('home'); toast(p.shown.every(x => x.today) ? 'Einde van de route. Alles gedaan!' : 'Einde van de route. Er staan nog open adressen.'); }
   else toast('Dit is het eerste adres.');
 }
+// Adressen in de route (weggehaalde adressen tellen niet mee voor de plek)
+const activeAddrs = () => db.addresses.filter(a => !a.excluded);
+// Plek pos (1, 2, …) in de route → index in de hele lijst zonder adres a: vóór het adres dat nu op die plek staat
+function routeSlot(pos, a){
+  const rest = db.addresses.filter(x => x !== a), others = rest.filter(x => !x.excluded);
+  pos = Math.max(1, Math.min(others.length + 1, pos | 0));
+  return pos <= others.length ? rest.indexOf(others[pos - 1]) : rest.length;
+}
 function moveTo(a, pos){
   const from = db.addresses.indexOf(a);
-  pos = Math.max(1, Math.min(db.addresses.length, pos | 0)) - 1;
-  if (from < 0 || from === pos) return;
-  db.addresses.splice(from, 1); db.addresses.splice(pos, 0, a);
+  if (from < 0) return;
+  const to = routeSlot(pos, a);
+  db.addresses.splice(from, 1); db.addresses.splice(to, 0, a);
 }
 const toggleIn = (arr, x) => arr.includes(x) ? arr.filter(y => y !== x) : [...arr, x];
 // "Zoals afgesproken" in een stroopwafelweek: de afgesproken pakjes gaan mee, tenzij er al iets gekozen is
@@ -2305,7 +2362,7 @@ document.addEventListener('click', e => {
       const e = { id: uid(), date: T, kind, ordered: null, delivered: null, broken: 0, counted: null, box6: null, box10: null, note: '' };
       // telling: vóór de ronde als er vandaag nog niets verkocht is of er vandaag een levering binnenkwam
       if (kind === 'count') e.moment = !(salesByDate(T, T).get(T) > 0) || stockEvents().some(x => x.kind === 'delivery' && x.date === T && x.delivered != null) ? 'start' : 'end';
-      if (kind === 'adjust') { e.qty = null; ui.adjNeg = true; }
+      if (kind === 'adjust') { e.qty = null; e.at = new Date().toISOString(); ui.adjNeg = true; } // moment van invoeren
       db.stock.push(e); save(true); ui.stockId = e.id; openSheet('stock');
       setTimeout(() => { const f = document.querySelector(isBoxEv(e) ? '[data-field=st_box6]' : (kind === 'count' || kind === 'wafelcount') ? '[data-field=st_counted]' : kind === 'adjust' ? '[data-field=st_qty]' : '[data-field=st_delivered]'); if (f) f.focus(); }, 400);
       break;
@@ -2319,9 +2376,9 @@ document.addEventListener('click', e => {
       break;
     }
     case 'stockreceive': {
+      // alleen openen; pas "Alles is binnen" of een ingevuld aantal slaat iets op
       const e = stockEvents().find(x => x.id === el.dataset.id); if (!e) break;
-      if (e.delivered == null) { e.delivered = e.ordered ?? null; save(); }
-      ui.stockId = e.id; openSheet('stock'); render();
+      ui.stockId = e.id; openSheet('stock');
       break;
     }
     case 'stockedit': ui.stockId = el.dataset.id; openSheet('stock'); break;
@@ -2446,7 +2503,27 @@ document.addEventListener('click', e => {
       toast(`${plural(targets.length, 'adres', 'adressen')}: ${what}${moved.length ? ` · ${moved.length}× volgende keer verschoven` : ''}`, 'Ongedaan', () => { for (const x of snap) { x.a.prefDays = x.prefDays; x.a.freq = x.freq; } for (const m of moved) { m.v.nextDate = m.old; m.v.ts = Date.now(); } save(); render(); });
       break;
     }
-    case 'toggleexcl': { const a = byId(ui.id); a.excluded = !a.excluded; save(); render(); if (a.excluded) toast(`${label(a)} uitgesloten`, 'Ongedaan', () => { a.excluded = false; save(); render(); }); break; }
+    case 'removeaddr': ui.removeWipe = false; openSheet('remove'); break;
+    case 'removewipe': ui.removeWipe = !ui.removeWipe; renderSheet(); break;
+    case 'removego': {
+      // Weghalen = uit de route, nooit echt verwijderen: bezoeken (en dus de verkochte eieren) blijven bewaard
+      const a = byId(ui.id); if (!a) break;
+      const wipe = !!ui.removeWipe && !!(a.name || a.email);
+      a.excluded = true;
+      if (wipe) { a.name = ''; a.email = ''; }
+      ui.sheet = null; ui.removeWipe = false; renderSheet(); save(); go('route');
+      if (wipe) toast(`${label(a)} weggehaald`);
+      else toast(`${label(a)} weggehaald`, 'Ongedaan', () => { a.excluded = false; save(); render(); });
+      break;
+    }
+    case 'restoreaddr': {
+      const a = byId(el.dataset.id || ui.id); if (!a) break;
+      // achteraan de route, na de andere adressen
+      a.excluded = false; db.addresses.splice(db.addresses.indexOf(a), 1); db.addresses.push(a);
+      save(); render(); toast(`${label(a)} staat weer in de route`);
+      break;
+    }
+    case 'toggleremoved': ui.showRemoved = !ui.showRemoved; saveUi(); render(); break;
     case 'prefday': {
       const d = +el.dataset.d;
       if (!ui.id) { ui.draft.prefDays = toggleIn(ui.draft.prefDays || [], d); saveUi(); render(); break; }
@@ -2473,25 +2550,15 @@ document.addEventListener('click', e => {
       const d = ui.draft;
       if (!d || !d.street.trim()) { toast('Vul in elk geval de straat in.', null, null, 'err'); break; }
       const a = { id: uid(), street: d.street.trim(), number: d.number.trim(), name: d.name.trim(), email: (d.email || '').trim(), freq: freqOf(d), note: d.note.trim(), prefDays: d.prefDays || [], excluded: false };
-      const pos = Math.max(1, Math.min(db.addresses.length + 1, d.pos || db.addresses.length + 1));
-      db.addresses.splice(pos - 1, 0, a); save();
+      const pos = Math.max(1, Math.min(activeAddrs().length + 1, d.pos || activeAddrs().length + 1));
+      db.addresses.splice(routeSlot(pos, a), 0, a); save();
       ui.draft = { street: a.street, number: '', name: '', email: '', freq: a.freq, note: '', prefDays: a.prefDays.slice(), pos: pos + 1 };
       saveUi(); render(); toast(`${label(a)} toegevoegd op plek ${pos}`);
       const n = app.querySelector('[data-field=number]'); if (n) n.focus();
       break;
     }
-    case 'delete': {
-      const a = byId(ui.id);
-      confirmSheet(`${label(a)} verwijderen?`, 'Ook alle geschiedenis van dit adres verdwijnt. Dit kan niet ongedaan worden gemaakt.', 'Verwijder adres', true).then(ok => {
-        if (!ok) return;
-        db.addresses.splice(db.addresses.indexOf(a), 1);
-        db.visits = db.visits.filter(v => v.addressId !== a.id);
-        save(); go('route');
-      });
-      break;
-    }
     case 'up': case 'down': {
-      const a = byId(el.dataset.id), i = db.addresses.indexOf(a);
+      const a = byId(el.dataset.id), i = activeAddrs().indexOf(a);
       moveTo(a, i + 1 + (act === 'up' ? -1 : 1)); save(true); render();
       break;
     }
@@ -2603,7 +2670,11 @@ function onField(e){
     if (e.type !== 'change') return; // getallen en datum pas opslaan bij het verlaten van het veld
     if (k === 'date') { if (!el.value) return; se.date = el.value; }
     else if (k === 'qty') { const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se.qty = n == null ? null : (se.qty != null ? (se.qty < 0 ? -1 : 1) : (ui.adjNeg !== false ? -1 : 1)) * n; }
-    else { const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se[k] = k === 'broken' ? (n || 0) : n; }
+    else {
+      const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se[k] = k === 'broken' ? (n || 0) : n;
+      // kapot nooit meer dan geleverd
+      if ((k === 'broken' || k === 'delivered') && se.kind === 'delivery' && se.delivered != null && (se.broken || 0) > se.delivered) se.broken = se.delivered;
+    }
     save(); renderAfterTap();
     return;
   }
