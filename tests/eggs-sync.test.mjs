@@ -145,11 +145,9 @@ test('sold_at bij de eerste verkoop; bewerken, nul of niet thuis zet geen nieuw 
   assert.ok(later.setVisit({ status: 'sold', eggs: 6 }).soldAt);
 });
 
-test('correctie krijgt het moment van invoeren; tellingen en leveringen (nog) niet', () => {
-  const c = caseOf('stocknew');
-  assert.match(c, /kind === 'adjust'\) \{[^}]*e\.at = new Date\(\)\.toISOString\(\)/);
-  assert.doesNotMatch(c, /kind === 'count'[^\n]*e\.at =/);
-  assert.doesNotMatch(caseOf('stockall') + caseOf('stockreceive') + caseOf('stockorder'), /\.at =/);
+test('correctie krijgt het moment van invoeren (vandaag); een levering bij Binnen niet', () => {
+  assert.match(grab('adjDraft'), /if \(a\.date === T\) \{[^}]*e\.at = new Date\(\)\.toISOString\(\)/);
+  assert.doesNotMatch(grab('delDraft') + caseOf('stockreceive') + caseOf('stockorder'), /\.at = /);
 });
 
 test('Levering ontvangen openen slaat niets op', () => {
@@ -158,13 +156,10 @@ test('Levering ontvangen openen slaat niets op', () => {
   assert.doesNotMatch(c, /delivered =/);
 });
 
-test('kapot nooit meer dan geleverd (invoer en de teller kapot)', () => {
-  assert.match(html, /\(k === 'broken' \|\| k === 'delivered'\) && se\.kind === 'delivery' && se\.delivered != null && \(se\.broken \|\| 0\) > se\.delivered\) se\.broken = se\.delivered/);
-  const src = `const sum = (a, f) => a.reduce((s, x) => s + f(x), 0); const DEC = v => v.status !== 'nothome';
-    const db = { stock: [{ id: 'd', date: '2026-12-02', kind: 'delivery', ordered: 600, delivered: 10, broken: 30 }], visits: [] }; const stockEvents = () => db.stock;
-    ${line('isAdjust')} ${grab('salesByDate')} ${grab('stockAt')} return stockAt;`;
-  const r = new Function(src)()('2026-12-03');
-  assert.equal(r.stock, 0); assert.equal(r.broken, 10); assert.equal(r.days[0].broken, 10);
+test('kapot nooit meer dan geleverd (invoer en bewaren)', () => {
+  assert.match(grab('delDraft'), /e\.broken = Math\.min\(d\.broken \|\| 0, d\.delivered \|\| 0\)/);
+  assert.match(grab('sheetDel'), /const badBroken = d\.mode === 'in' && \(d\.broken \|\| 0\) > \(d\.delivered \|\| 0\)/);
+  assert.match(grab('sheetDel'), /Kapot kan niet meer zijn dan gekregen\./);
 });
 
 test('adres weghalen: nooit echt verwijderen, bezoeken blijven; Uitsluiten bestaat niet meer', () => {
@@ -180,12 +175,12 @@ test('adres weghalen: nooit echt verwijderen, bezoeken blijven; Uitsluiten besta
   assert.match(caseOf('restoreaddr'), /a\.excluded = false/);
 });
 
-test('weggehaald adres: verkochte eieren blijven in de voorraad', () => {
-  const src = `const sum = (a, f) => a.reduce((s, x) => s + f(x), 0); const DEC = v => v.status !== 'nothome';
-    const db = { addresses: [{ id: 'a1', excluded: true }], stock: [{ id: 'd', date: '2026-12-02', kind: 'delivery', ordered: 100, delivered: 100, broken: 0 }],
-      visits: [{ id: 'a1_2026-12-02', addressId: 'a1', date: '2026-12-02', status: 'sold', eggs: 30 }] }; const stockEvents = () => db.stock;
-    ${line('isAdjust')} ${grab('salesByDate')} ${grab('stockAt')} return stockAt;`;
-  assert.equal(new Function(src)()('2026-12-03').stock, 70);
+test('weggehaald adres: verkochte eieren blijven in de voorraad', async () => {
+  const { makeStockNow } = await import('../scripts/lib/stock-new.mjs');
+  const stock = [{ id: 'd', date: '2026-12-02', kind: 'delivery', ordered: 100, delivered: 100, broken: 0 }];
+  const visits = [{ id: 'a1_2026-12-02', addressId: 'a1', date: '2026-12-02', status: 'sold', eggs: 30 }]; // a1 is weggehaald: de stockNow kijkt niet naar adressen
+  assert.equal(makeStockNow({ stock, visits, from: '2026-12-01' })('2026-12-03').stock, 70);
+  assert.doesNotMatch(grab('stockNow'), /excluded|activeAddrs/);
 });
 
 test('plek in de route telt weggehaalde adressen niet mee', () => {

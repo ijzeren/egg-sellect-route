@@ -88,11 +88,7 @@ async function cron() {
     }
     // bestelherinnering
     if (p.order && p.order.dow === now.dow && inWindow(now.hm, p.order.time || "18:00")) {
-      const next = addDays(weekStart(now.date), 7);
-      const { data: dig } = await db.from("team_digest").select("payload").eq("team_id", sub.team_id).eq("key", `week:${next}`).maybeSingle();
-      const d = dig?.payload;
-      const body = d && d.advice != null ? `Advies voor week ${d.week}: ${d.advice} eieren.` : "Tijd om de eieren voor volgende week te bestellen.";
-      results.push(await deliver(sub, { title: "Bestellen", body, tag: `order-${next}`, url: "./eggs/?v=order" }, "order", now.date));
+      results.push(await deliver(sub, { title: "Bestellen", body: await orderText(sub.team_id, now.date), tag: `order-${now.date}`, url: "./eggs/?v=order" }, "order", now.date));
     }
     // Uitlenen: herinnering op het gekozen tijdstip, voor wat deze gebruiker regelt
     if (p.lend && p.lend.time && inWindow(now.hm, p.lend.time)) {
@@ -105,6 +101,24 @@ async function cron() {
     await db.from("lend_items").update({ remind_next: addDays(day, it.remind_days), reminded_on: day }).eq("id", it.id).is("returned_at", null);
   }
   return { subs: subs.length, results };
+}
+
+// Tekst van de bestelherinnering. Egg-sellent v3.30+ schrijft order:<leverdag> = { delivery, orderDate, advice, stock,
+// computedAt }: hetzelfde advies als in de app (Planning → Bestellen). Alleen gebruiken als de besteldag vandaag is en het
+// advies minder dan 24 uur oud is; anders een algemene herinnering. Gezinnen zonder order:-regel (alleen telefoons van
+// vóór v3.30) krijgen nog het oude week:<maandag>-getal.
+async function orderText(teamId: string, today: string) {
+  const { data: rows } = await db.from("team_digest").select("key, payload").eq("team_id", teamId).like("key", "order:%");
+  if (rows?.length) {
+    const cur = rows.map((r: any) => r.payload).filter((x: any) => x && x.computedAt).sort((a: any, b: any) => Date.parse(b.computedAt) - Date.parse(a.computedAt))[0];
+    if (cur && cur.orderDate === today && Date.now() - Date.parse(cur.computedAt) < 24 * 3600e3 && cur.advice != null)
+      return cur.advice > 0 ? `Advies: ${cur.advice} eieren voor de levering van ${fmtShort(cur.delivery)}.` : `Genoeg voorraad voor de levering van ${fmtShort(cur.delivery)}: niets bestellen.`;
+    return "Vandaag eieren bestellen. Open de app voor het advies.";
+  }
+  const next = addDays(weekStart(today), 7);
+  const { data: dig } = await db.from("team_digest").select("payload").eq("team_id", teamId).eq("key", `week:${next}`).maybeSingle();
+  const d = dig?.payload;
+  return d && d.advice != null ? `Advies voor week ${d.week}: ${d.advice} eieren.` : "Tijd om de eieren voor volgende week te bestellen.";
 }
 
 // Uitlenen — wat deze gebruiker in dit gezin moet nagaan (één keer per gebruiker per ronde opgehaald, ook met

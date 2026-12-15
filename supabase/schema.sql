@@ -368,7 +368,7 @@ create policy push_own on public.push_subscriptions for all
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 
 -- Samenvatting die de app na elke synchronisatie bijwerkt, zodat de server meldingen met getallen kan sturen
--- zonder de route-logica te kopiëren. key = 'day:2026-11-24' of 'week:2026-11-23'.
+-- zonder de route-logica te kopiëren. key = 'day:2026-11-24', 'order:2026-12-23' (besteladvies per leverdag, v3.30) of 'week:2026-11-23' (oud).
 create table if not exists public.team_digest (
   team_id uuid not null references public.teams(id) on delete cascade,
   key text not null,

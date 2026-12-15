@@ -1,7 +1,7 @@
 // Agenda: afspraken uit Egg-sellent (ronde, leveringen) en Training, afgeleid zonder ze op te slaan.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { externalItems, dayItems, WALK_END } from '../agenda/plan.js';
+import { externalItems, dayItems, WALK_END, deliveryLabel } from '../agenda/plan.js';
 
 const people = [{ id: 'p-lynn', user_id: 'u-lynn', name: 'Lynn' }, { id: 'p-marien', user_id: 'u-marien', name: 'Marien' }, { id: 'p-kind', user_id: null, name: 'Kind' }];
 const programs = [{ id: 'pilates30', name: 'Pilates 30', minutes: 30 }];
@@ -29,8 +29,22 @@ test('leveringen op de leverdatum, besteld of geleverd (min kapot); verwijderde 
     { id: 'd', kind: 'count', date: '2026-11-25', counted: 10 },
     { id: 'e', kind: 'delivery', date: '2026-11-25', ordered: 0, delivered: null },
   ] });
-  assert.deepEqual(dayItems(ext, '2026-11-25', 'p-lynn').map(x => x.title), ['Levering eieren · 780 besteld']);
-  assert.deepEqual(dayItems(ext, '2026-11-18', 'p-lynn').map(x => x.title), ['Levering eieren · 684 geleverd']);
+  assert.deepEqual(dayItems(ext, '2026-11-25', 'p-lynn').map(x => [x.title, x.notes]), [['Levering eieren · nog niet bevestigd', '780 besteld']]);
+  assert.deepEqual(dayItems(ext, '2026-11-18', 'p-lynn').map(x => [x.title, x.notes]), [['Levering eieren · binnen', '684 erbij (6 kapot)']]);
+});
+
+test('levering: dezelfde vier namen als in Egg-sellent (besteld, nog niet bevestigd, binnen, niet gekomen)', () => {
+  const now = '2026-12-10';
+  const t = e => { const l = deliveryLabel({ kind: 'delivery', ...e }, now); return l && [l.status, l.notes]; };
+  assert.deepEqual(t({ date: '2026-12-16', ordered: 600, delivered: null }), ['besteld', '600 besteld']);
+  assert.deepEqual(t({ date: '2026-12-09', ordered: 600, delivered: null }), ['nog niet bevestigd', '600 besteld']);
+  assert.deepEqual(t({ date: '2026-12-10', ordered: 600, delivered: null }), ['nog niet bevestigd', '600 besteld']);
+  assert.deepEqual(t({ date: '2026-12-02', ordered: 600, delivered: 600 }), ['binnen', '600 erbij']);
+  assert.deepEqual(t({ date: '2026-12-09', ordered: 600, delivered: 600, broken: 12 }), ['binnen', '588 erbij (12 kapot)']);
+  assert.deepEqual(t({ date: '2026-12-09', ordered: 600, delivered: 0 }), ['niet gekomen', '600 besteld']);
+  assert.equal(t({ date: '2026-12-09', ordered: 0, delivered: null }), null);
+  const ext = externalItems({ eggs: true, walkers: ['u-lynn'], people, now, deliveries: [{ id: 'x', kind: 'delivery', date: '2026-12-09', ordered: 600, delivered: 0 }] });
+  assert.deepEqual(dayItems(ext, '2026-12-09', 'p-lynn').map(x => x.title), ['Levering eieren · niet gekomen'], 'niet gekomen blijft zichtbaar');
 });
 
 test('zonder toegang tot Egg-sellent: geen ronde en geen leveringen', () => {

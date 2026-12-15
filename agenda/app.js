@@ -78,7 +78,7 @@ async function load() {
     const access = u => { const x = (memberApps || []).find(y => y.user_id === u.user_id); return x && x.access != null ? x.access : u.role !== 'child'; };
     const walkers = Array.isArray(es.walkers) && es.walkers.length ? es.walkers : mem.filter(access).map(u => u.user_id);
     const ext = A.externalItems({ eggs, walkDays: eggs ? team[0].walk_days || [] : [], walkStart: es.walkStart || {}, walkers,
-      absences: (absences || []).map(a => a.date), deliveries: deliveries || [], tracks: tracks || [], programs: PROGRAMS, people: ppl });
+      absences: (absences || []).map(a => a.date), deliveries: deliveries || [], now: A.today(), tracks: tracks || [], programs: PROGRAMS, people: ppl });
     // Afvinken van trainingen (functie 'checkin' van Training): stand tonen en doorlinken
     const trApp = (apps || []).find(a => a.app === 'training');
     const check = !!(trApp && trApp.enabled !== false && globalThis.ThuisFeatures && globalThis.ThuisFeatures.on(trApp.settings || {}, 'training', 'checkin', me.role === 'admin'));
@@ -162,7 +162,7 @@ function itemCell(it, d) {
   const skipped = !it.date && (it.skip || []).includes(d);
   const isTr = !!(it.ext && it.ext.app === 'training' && it.ext.track && data.check);
   const tr = isTr ? A.trainingDayState(it, d, A.today()) : '', mineTr = isTr && (it.ext.uids || []).includes(me.userId);
-  const inner = `<span class="tm">${time}</span><span class="tx"><span class="tt">${icon} ${esc(it.title)}${skipped ? ' · gaat niet door' : ''}</span><span class="st">${dots(it.person_ids)} ${[it.meet && it.start ? `aftrap ${it.start}` : '', esc(it.place), tr && TR_STATE[tr] ? TR_STATE[tr] : '', it.ext ? (it.ext.app === 'eggs' ? 'uit Egg-sellent' : 'uit Training') : it.integration_id ? `uit ${esc(linkLabel(it.integration_id))}` : ''].filter(Boolean).join(' · ')}</span></span>${ICON_CHEV}`;
+  const inner = `<span class="tm">${time}</span><span class="tx"><span class="tt">${icon} ${esc(it.title)}${skipped ? ' · gaat niet door' : ''}</span><span class="st">${dots(it.person_ids)} ${[it.meet && it.start ? `aftrap ${it.start}` : '', esc(it.place), tr && TR_STATE[tr] ? TR_STATE[tr] : '', it.ext && it.notes ? esc(it.notes) : '', it.ext ? (it.ext.app === 'eggs' ? 'uit Egg-sellent' : 'uit Training') : it.integration_id ? `uit ${esc(linkLabel(it.integration_id))}` : ''].filter(Boolean).join(' · ')}</span></span>${ICON_CHEV}`;
   if (it.ext) {
     const href = mineTr && it.ext.track ? `${it.ext.href}&track=${encodeURIComponent(it.ext.track)}&day=${d}` : it.ext.href;
     return `<a class="cell item${skipped ? ' skipped' : ''}${tr === 'done' ? ' done' : ''}" href="${esc(href)}" style="text-decoration:none;color:inherit">${inner}</a>`;

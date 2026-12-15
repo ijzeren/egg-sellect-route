@@ -153,7 +153,15 @@ export function trainingState(data) {
 // Wat staat er bij een training in de agenda op dag d: 'done' | 'skip' | 'off' | 'open' (voorbij, niet afgevinkt) | ''
 export const trainingDayState = (it, d, now) => (it && it.ext && it.ext.state && it.ext.state[d]) || (d < now ? 'open' : '');
 
-export function externalItems({ eggs = false, walkDays = [], walkStart = {}, walkers = [], absences = [], deliveries = [], tracks = [], programs = [], people = [] } = {}) {
+// Levering eieren: dezelfde namen als in Egg-sellent (v3.30). besteld (vóór de leverdag) · nog niet bevestigd (op of na de
+// leverdag, niemand koos nog) · binnen (met wat erbij kwam) · niet gekomen (0 geleverd bij een bestelling).
+export function deliveryLabel(e, now = today()) {
+  if (e.delivered == null) return (e.ordered || 0) > 0 ? { status: e.date <= now ? 'nog niet bevestigd' : 'besteld', notes: `${e.ordered} besteld` } : null;
+  if (e.delivered === 0 && (e.ordered || 0) > 0) return { status: 'niet gekomen', notes: `${e.ordered} besteld` };
+  const broken = Math.min(e.broken || 0, e.delivered), n = e.delivered - broken;
+  return { status: 'binnen', notes: `${n} erbij${broken ? ` (${broken} kapot)` : ''}` };
+}
+export function externalItems({ eggs = false, walkDays = [], walkStart = {}, walkers = [], absences = [], deliveries = [], tracks = [], programs = [], people = [], now = today() } = {}) {
   const pidsOf = uids => people.filter(p => p.user_id && (uids || []).includes(p.user_id)).map(p => p.id);
   const out = [];
   if (eggs) {
@@ -165,9 +173,9 @@ export function externalItems({ eggs = false, walkDays = [], walkStart = {}, wal
     }
     for (const e of deliveries) {
       if (!e || e.deleted || e.kind !== 'delivery' || !e.date) continue;
-      const got = e.delivered != null, n = got ? Math.max(0, e.delivered - (e.broken || 0)) : (e.ordered || 0);
-      if (!got && !(n > 0)) continue; // lege levering (niets besteld, niets geleverd)
-      out.push({ ...base, id: `ext:eggs:delivery:${e.id}`, ext: { app: 'eggs', href: '../eggs/?v=order' }, icon: '📦', title: `Levering eieren · ${n} ${got ? 'geleverd' : 'besteld'}`,
+      const l = deliveryLabel(e, now);
+      if (!l) continue; // lege levering (niets besteld, niets geleverd)
+      out.push({ ...base, id: `ext:eggs:delivery:${e.id}`, ext: { app: 'eggs', href: '../eggs/?v=order' }, icon: '📦', title: `Levering eieren · ${l.status}`, notes: l.notes,
         person_ids: pids, start: '', end: '', date: e.date });
     }
   }
