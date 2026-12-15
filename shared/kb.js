@@ -430,17 +430,24 @@ Niet thuis verandert de afspraak niet: het adres komt op de volgende loopdag ter
 <p><b>Afwezig?</b> Zet de dag bij Planning op afwezig. Klanten wiens vaste dag dan uitvalt, krijgen aan de deur het aanbod om voor 2 weken te nemen of een andere dag te kiezen.</p>`,
   },
   {
-    slug: 'eggs-besteladvies', app: 'eggs', title: 'Hoe werkt de planning en het besteladvies?', updated: '2026-11-30', version: '3.28.1',
-    body: `<p><b>Planning</b> bestaat uit drie delen: wat er ligt, wat eraan komt en wat je moet bestellen.</p>
-<ul><li><b>Voorraad</b>: wat er nu ligt. Geleverd min kapot min verkocht (de verkoop komt vanzelf uit de ronde). De oudste eieren gaan eerst. Klopt het niet, tik op <b>Voorraad tellen</b> of <b>Voorraad corrigeren</b> (zie Voorraad bijhouden).</li>
-<li><b>Onderweg</b>: elke levering die nog niet binnen is, met datum, aantal en over hoeveel dagen. Tik erop om hem te wijzigen.
-Is hij binnen, tik dan op <b>Alles is binnen</b> en vul daarna de kapotte eieren in. Pas dan telt hij mee in de voorraad.</li>
-<li><b>Bestellen</b>: het advies voor de eerstvolgende levering waarvoor nog niets besteld is. Bestellen doe je op de besteldag (bijv. donderdag) voor de levering erna (bijv. woensdag).
-Tik op <b>Leg bestelling vast</b>; dan staat hij bij Onderweg en gaat het advies naar de week erna.</li></ul>
-<p><b>Advies</b> = verwachte verkoop van die levering tot de levering erna, plus de marge (Instellingen), min wat er bij de levering naar verwachting nog ligt (voorraad + onderweg − verkoop tot dan).
-De verwachte verkoop komt per adres uit de afspraken, de frequentie, de voorkeursdagen, de loopdagen en hoe vaak de klant echt thuis was. <b>Hoe berekend</b> laat elke stap zien.</p>
-<p><b>Niet iedereen neemt elke week.</b> Daarom rekent de app niet met 100% van de afspraken, maar met het deel dat er de afgelopen weken echt van verkocht is (bijv. 77%). Dat begint zodra er één week met afspraken is; hoe meer weken, hoe betrouwbaarder. Een klant met minstens 3 weken eigen historie krijgt zijn eigen percentage. De marge komt er bij het bestellen nog bovenop. Onder de verwachte verkoop zie je wat er de afgelopen weken echt verkocht is, om te vergelijken.</p>
-<p>Staat er een levering twee keer op dezelfde dag, dan meldt de app <b>Dubbel ingevoerd?</b>. Verwijder er dan één; anders telt hij dubbel mee en valt het advies te laag uit.</p>`,
+    slug: 'eggs-adressen', app: 'eggs', title: 'Een adres weghalen of terugzetten', updated: '2026-12-14', version: '3.29.2',
+    body: `<p>Komt een adres niet meer langs? Open het adres bij <b>Route</b> en tik op <b>Weghalen</b>.</p>
+<ul><li>Het adres gaat uit de ronde, de route en de planning.</li>
+<li>De bezoeken blijven bewaard. Verkochte eieren blijven dus in de voorraad en de geschiedenis; de voorraad verandert niet.</li>
+<li>Zet je <b>Naam en e-mail ook wissen</b> aan, dan verdwijnen die gegevens. Dat kan niet terug. Straat en nummer blijven staan.</li></ul>
+<p>Weggehaalde adressen staan onderaan <b>Route</b> bij <b>Weggehaald</b>. Tik op <b>Terugzetten</b>: het adres komt achteraan de route. Een gewiste naam komt niet terug.</p>
+<p>Adressen die eerder <b>uitgesloten</b> waren, staan nu ook bij Weggehaald. De schakelaar Uitsluiten bestaat niet meer.</p>`,
+  },
+  {
+    slug: 'eggs-besteladvies', app: 'eggs', title: 'Hoe werkt de planning en het besteladvies?', updated: '2026-12-21', version: '3.30.0',
+    body: `<p><b>Planning</b> laat zien wat er ligt, wat eraan komt en wat je moet bestellen.</p>
+<ul><li><b>Voorraad nu</b>: wat er nu ligt (zie Voorraad bijhouden). Daaronder staat wat er vandaag nog nodig is voor de ronde.</li>
+<li><b>Onderweg</b>: bestellingen die nog moeten komen, met de leverdag. Tik erop om het aantal of de dag aan te passen.</li>
+<li><b>Bestellen</b>: het advies voor de <b>eerste vaste leverdag ná je laatste levering of bestelling</b>. Op de besteldag (bijv. vrijdag) bestel je voor die leverdag (bijv. woensdag). Tik op <b>Ik heb besteld…</b> en vul het aantal in; dan staat hij bij Onderweg en schuift het advies door naar de week erna.</li></ul>
+<p><b>Zo rekenen we</b>: verwachte verkoop van die leverdag tot de leverdag erna, plus de marge (Instellingen), min wat er bij de levering naar verwachting nog ligt. Dat laatste is voorraad nu, plus onderweg, min de verwachte verkoop tot de levering. Komt er tekort vóór de levering, dan telt dat tekort er juist bij. Het advies gaat <b>naar boven</b> op hele dozen of trays (afronding in Instellingen), en is nooit minder dan 0.</p>
+<p>De verwachte verkoop komt per adres uit de afspraken, de frequentie, de voorkeursdagen, de loopdagen en hoe vaak de klant echt thuis was. Niet iedereen neemt elke week: de app rekent met het deel van de afspraken dat er de afgelopen weken echt verkocht is (bijv. 77%). Een klant met minstens 3 weken eigen historie krijgt zijn eigen percentage.</p>
+<p>Is de besteldag voorbij en heb je nog niets vastgelegd, dan zegt de app dat. Leg dan vast hoeveel je besteld hebt; daarna rekent de app daarmee verder.</p>
+<p>Staan er twee bestellingen of leveringen op dezelfde dag, dan zie je een gele melding. Kies <b>Open</b> om er één te verwijderen, of <b>Klopt, dit zijn er twee</b> als het echt twee leveringen zijn.</p>`,
   },
   {
     slug: 'eggs-sumup', app: 'eggs', title: 'Afrekenen met SumUp', updated: '2026-11-22', version: '3.12.0',
@@ -452,14 +459,19 @@ De verwachte verkoop komt per adres uit de afspraken, de frequentie, de voorkeur
 <p>Gaat SumUp niet open? Dan meldt de app dat. Controleer of de SumUp-app op de telefoon staat. Egg-sellent houdt niet bij of er betaald is; dat zie je in SumUp.</p>`,
   },
   {
-    slug: 'eggs-voorraad', app: 'eggs', title: 'Voorraad bijhouden: leveringen, tellingen en correcties', updated: '2026-11-30', version: '3.28.1',
-    body: `<p>De voorraad staat bij <b>Planning → Voorraad</b>. De app rekent hem zelf uit: geleverd, min kapot, min verkocht. <b>Elke verkoop gaat meteen van de voorraad af</b>, ook op de dag dat er een levering kwam. Bij de ronde zie je bovenaan hoeveel er nog op voorraad is.</p>
-<ul><li><b>Levering</b>: tik op <b>Levering van … ontvangen</b> en dan <b>Alles is binnen</b>. Vul daarna de kapotte eieren in. Je hoeft daarna niet te tellen.</li>
-<li><b>Voorraad tellen</b>: zet de voorraad op wat er echt ligt. Kies <b>Vóór de ronde</b> (wat je daarna verkoopt, gaat er nog af) of <b>Na de ronde</b> (de verkoop van die dag is er al af). De app kiest zelf <b>Vóór de ronde</b> als er die dag nog niets verkocht is of net een levering binnenkwam. Het verschil met de berekening zie je meteen.</li>
-<li><b>Voorraad corrigeren</b>: eieren <b>eraf</b> (kapot, eigen gebruik, weggegeven) of <b>erbij</b> (gevonden), met een reden. Gebruik dit als je weet wat er gebeurd is; tel als je het niet weet.</li></ul>
-<p><b>Achteraf wijzigen</b>: bij <b>Leveringen, tellingen en correcties</b> tik je op een regel en pas je de datum, de aantallen of de kapotte eieren aan, of verwijder je hem. Een levering of correctie voor een eerdere dag voeg je toe en zet je op die datum. De voorraad en het besteladvies worden meteen opnieuw berekend.
-Let op: een telling zet de voorraad op wat er toen geteld is. Pas je een levering aan waarbij die dag vóór de ronde is geteld, dan zie je bij de levering <b>Telling daarna</b>. Tik op <b>Telling aanpassen</b> als die telling alleen de levering bevestigde.</p>
-<p><b>Voorraad per dag</b> laat per dag zien: begin, geleverd, verkocht, correcties en tellingen, en wat er aan het eind lag. Zo zie je waar een verschil vandaan komt.</p>`,
+    slug: 'eggs-voorraad', app: 'eggs', title: 'Voorraad bijhouden: leveringen, tellingen en eraf/erbij', updated: '2026-12-21', version: '3.30.0',
+    body: `<p>De voorraad staat bij <b>Planning → Voorraad nu</b>, en bij de ronde van vandaag. De som is eenvoudig:</p>
+<p><b>Voorraad nu = laatste telling + wat er daarna binnenkwam of erbij kwam − wat er daarna verkocht is of eraf ging.</b></p>
+<p>Is er nog nooit geteld, dan begint de som bij de eerste levering. Tik op <b>Waarom …?</b> en je ziet de som stap voor stap, met wie wat deed en wanneer.</p>
+<ul><li><b>Verkoop</b> telt op het moment dat je hem invoert bij de ronde. Wat na een telling is ingevoerd, gaat eraf; wat ervoor was, zat al in de telling.</li>
+<li><b>Levering</b>: een bestelling telt mee op de leverdag, ook als je hem nog niet bevestigd hebt. Dan staat er een kaart op Planning: <b>Binnen</b> (alles kwam), <b>Ander aantal</b> (vul in wat je kreeg en hoeveel kapot) of <b>Niet gekomen</b> (telt niet meer mee). Kwam hij een dag eerder, zet hem dan vandaag op Binnen; de leverdag schuift mee.</li>
+<li><b>Tellen</b>: zet de voorraad op wat er echt ligt. Kies <b>Nu</b> of <b>Gisteravond</b> (na alles van gisteren). Tel je op een leverdag, dan vraagt de app: <b>Zit de levering van vandaag in je telling?</b> Kies Ja of Nee. Bij Nee onthoudt de app dat de levering na je telling kwam.</li>
+<li><b>Eraf / erbij</b>: eieren eraf (gebroken, eigen gebruik, weggegeven) of erbij (gevonden), met een reden. De notitie staat er los naast. Kapot bij een levering vul je bij de levering in.</li></ul>
+<p><b>Verschil</b>: bij een telling zie je wat de app dacht en wat jij telde. Een groot verschil? Kijk of er een levering niet gekomen is, of dat je een typfout maakte.</p>
+<p><b>Achteraf</b>: in de <b>Geschiedenis</b> tik je op een regel om hem aan te passen of te verwijderen. Openen slaat niets op; pas <b>Bewaar</b> verandert iets. Voeg je een levering toe die ouder is dan de laatste telling, dan verandert voorraad nu niet (de telling telt), alleen het verschil bij die telling. Ligt de levering vóór je eerste telling of levering, dan verandert voorraad nu wel. Tel daarna even.</p>
+<p><b>Twee leveringen op één dag?</b> Dan zie je een gele melding. Kies <b>Open</b> om er één te verwijderen, of <b>Klopt, dit zijn er twee</b>.</p>
+<p><b>Over</b>: bij een levering zie je hoeveel er nog lag vlak voor die levering, en vlak voor de volgende. Zo zie je of je te veel of te weinig bestelt.</p>
+<p>Sinds versie 3.30 rekent de app zo. Na de update zie je één keer hoeveel de voorraad volgens de oude manier was en hoeveel het nu is. De gegevens zelf zijn niet veranderd.</p>`,
   },
   {
     slug: 'functies', app: 'hub', title: 'Functies aan- of uitzetten (of eerst testen)', updated: '2026-11-28', version: '3.26.0',

@@ -370,6 +370,73 @@ Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond e
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
 
+## Eenvoudige voorraad (v3.30.0, R2)
+Geen databasewijziging (alleen de uitleg bij `team_digest` in `schema.sql`; opnieuw draaien mag, hoeft niet). De app
+rekent de voorraad vanaf nu met één regel (laatste telling + erbij − eraf, op volgorde van tijd); de oude berekening
+(FIFO, vóór/na de ronde, Voorraad per dag) is weg. Gegevens veranderen niet.
+
+Doe dit **vóór** je v3.30.0 pusht:
+
+1. **Poort**: wacht tot alle telefoons op v3.29.2 staan. Maak een verse lokale kopie (`node scripts/prod-naar-lokaal.mjs`)
+   en draai `node scripts/voorraad-vergelijk.mjs --r1 <datum van de push van v3.29.2>`. Het script vergelijkt per gezin
+   oud (`scripts/lib/stock-old.mjs`, bevroren) met nieuw (`scripts/lib/stock-new.mjs`, gelijk aan de app; `npm test`
+   bewaakt dat). Exit-code 0 = poort gehaald: (a) geen verkoop zonder `sold_at`, (b) geen weggegooide bezoeken, (c) geen
+   verschil oud/nieuw zonder reden vóór R1. Verschillen mét reden (open levering, telling vóór de eerste levering, twee
+   tellingen op één dag) zijn goed; die ziet het gezin één keer als "Was X, nu Y".
+   Met testdata (32 adressen, 4 weken) gehaald op 14 dec 2026: 0 dagen met verschil. **Nog niet gedraaid op een kopie
+   van productie.**
+2. **Datum**: zet `STOCK_FROM_DEFAULT` in `eggs/index.html` én in `scripts/lib/stock-new.mjs` (zelfde blok tussen
+   `>>> stock-now` en `<<< stock-now`; `npm test` controleert dat ze gelijk zijn) op **de datum van deze push**. Nu staat er
+   `'2026-12-21'` als tijdelijke datum. Bestellingen met een leverdag vóór die datum die nooit bevestigd zijn, tellen niet
+   mee (die vraagt de app op Planning: is hij gekomen?). Het is één vaste datum in de code, voor alle gezinnen en
+   telefoons gelijk (geen instelling die een telefoon met oude instellingen kan wissen). Zet ook de datum van de release note in `shared/releases.js` goed.
+3. **Functie `push` opnieuw uitrollen**:
+   `npx supabase functions deploy push --project-ref istqegonfkfrkyddfajd --no-verify-jwt`.
+   Nieuw: de besteldag-melding leest het advies uit `team_digest` met sleutel `order:<leverdag>` (één betekenis:
+   advies voor die leverdag, met `orderDate`, `advice`, `stock`, `computedAt`). Telefoons op v3.30.0 schrijven alleen nog
+   `week:`-rijen voor gezinnen zonder voorraad. Staat er voor een gezin nog geen `order:`-rij (alleen oude telefoons), dan leest de functie de
+   oude `week:<maandag>`-rij zoals vroeger. Is het advies ouder dan 24 uur of voor een andere besteldag, dan stuurt hij
+   "Vandaag eieren bestellen. Open de app voor het advies." zonder getal.
+4. Push naar `main`. Telefoons halen de voorraad één keer helemaal opnieuw op (`full330`, voor wie wat deed).
+
+**Terug:** `git revert` van de commit is genoeg. De gegevens blijven bruikbaar voor v3.29.2: er is niets aan tabellen
+veranderd; `dup_ok`/`at` worden door de oude app genegeerd, en `order:`-rijen in
+`team_digest` ook. De nieuwe `push`-functie mag blijven staan (leest `week:` als er geen `order:` is); terug naar de oude:
+de vorige versie van `supabase/functions/push/index.ts` opnieuw uitrollen.
+
+## Voorraad: vaste tijdstippen en adres weghalen (v3.29.2)
+Doe dit **vóór** je v3.29.2 pusht. Alleen nieuwe kolommen en een trigger; bestaande gegevens veranderen niet en de app
+rekent nog precies zoals v3.29.1 (voorbereiding op de eenvoudige voorraad, R2).
+
+1. Eerst op een verse lokale kopie: `node scripts/prod-naar-lokaal.mjs`, daarna [`schema.sql`](schema.sql) via psql in de
+   container (twee keer mag), `npm test` en `node scripts/voorraad-vergelijk.mjs` (toont per gezin de voorraad per dag; de
+   poort kan nu nog niet falen, want niemand heeft v3.29.2).
+2. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
+   Nieuw: `visits.sold_at` (eerste invoer van de verkoop), `stock_events.at` (moment van een correctie; later ook tellingen),
+   `stock_events.dup_ok` (standaard `false`) en de trigger `times_guard` op `visits` en `stock_events`: een eerste `sold_at`
+   wordt nooit overschreven, en `sold_at`/`at` kunnen niet meer dan 10 minuten later zijn dan de serverklok (dan wordt het de servertijd; kleine klokverschillen laten de volgorde van telling en levering intact). De trigger draait na `sync_row`
+   (alfabetisch), dus een oudere wijziging van een telefoon die offline was, wordt nog steeds genegeerd.
+   Controle: `select count(*) from visits where sold_at is not null;` → 0 en
+   `select tgname from pg_trigger where tgname = 'times_guard';` → 2 rijen.
+3. Push naar `main`. Telefoons halen bezoeken en voorraad één keer helemaal opnieuw op (`full3292`).
+
+**Terug:** `git revert` is genoeg; kolommen en trigger mogen blijven (oude app stuurt ze niet, de trigger doet niets bij
+leeg). Helemaal weg: `drop trigger times_guard on public.visits; drop trigger times_guard on public.stock_events;`
+(kolommen laten staan).
+
+**Daarna: R2 (eenvoudige voorraad) pas na de poort.** Wacht tot alle telefoons op v3.29.2 staan (een paar dagen ronde),
+maak een verse lokale kopie en draai `node scripts/voorraad-vergelijk.mjs` (zet `R1_DATE` in het script of geef
+`--r1 <datum van deze push>`). Het script stopt met exit-code 1 als, per gezin: (a) er in de laatste 14 dagen sinds R1
+verkoop is ingevoerd zonder `sold_at` (een telefoon op een oude versie), of (b) sinds R1 bezoeken met verkoop zijn
+weggegooid omdat een oude telefoon een adres verwijderde. Bij elke overtreding staat wie het deed: laat die telefoon
+bijwerken (app openen) en draai opnieuw. In R2 komt (c) erbij (verschil oud/nieuw zonder reden), via
+`scripts/lib/stock-new.mjs`. De oude berekening staat bevroren in `scripts/lib/stock-old.mjs`.
+
+Getest op een lokale Postgres 16 (14 dec 2026): `schema.sql` twee keer achter elkaar zonder fouten (ook met gegevens);
+eerste `sold_at` blijft staan bij een tweede telefoon; upsert zonder `sold_at` laat hem staan; `sold_at` en `at` in de
+toekomst worden servertijd; `at` bewust op null zetten kan; een oudere wijziging wordt door `sync_row` genegeerd;
+2 triggers. Nog niet getest tegen een kopie van productie (`scripts/prod-naar-lokaal.mjs`).
+
 ## Nieuwe app Uitlenen (v3.29.0)
 Doe dit **vóór** je v3.29.0 pusht. Eén nieuwe tabel; bestaande gegevens veranderen niet.
 

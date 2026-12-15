@@ -10,6 +10,29 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.30.0', date: '2026-12-21', title: 'Eenvoudige voorraad',
+    notes: [
+      { app: 'eggs', text: 'De voorraad rekent nu eenvoudiger: de laatste telling, plus wat er daarna binnenkwam of erbij kwam, min wat er daarna verkocht is of eraf ging. Tik op Waarom en je ziet de som, met wie wat deed en wanneer.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Een levering telt mee op de leverdag, ook als je hem nog niet hebt bevestigd. Op Planning staat dan een kaart: Binnen, Ander aantal of Niet gekomen.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Tellen: kies Nu of Gisteravond. Tel je op een leverdag, dan vraagt de app of de levering al in je telling zit.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Eraf of erbij met een reden (gebroken, eigen gebruik, weggegeven, gevonden). De notitie staat er los naast.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Staat er twee keer een levering op één dag? Dan zie je een gele melding: Open, of Klopt, dit zijn er twee.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Bestellen: het advies is voor de eerste vaste leverdag na je laatste levering of bestelling, naar boven afgerond. Zo rekenen we laat elke stap zien.', kb: 'eggs-besteladvies' },
+      { app: 'eggs', text: 'Geschiedenis per dag, met filters: leveringen, tellingen, eraf/erbij en verkoop. Voorraad per dag en Marge per levering zijn weg; bij een levering zie je nu hoeveel er over was.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Na de update zie je één keer hoeveel de voorraad was en hoeveel hij nu is, en waarom. Jullie gegevens veranderen niet.', kb: 'eggs-voorraad' },
+      { app: 'agenda', text: 'Leveringen eieren in de agenda heten nu: besteld, nog niet bevestigd, binnen of niet gekomen. Een oude bestelling van vóór de update die nooit is bevestigd, heet "nog open".' },
+    ],
+  },
+  {
+    version: '3.29.2', date: '2026-12-14', title: 'Adres weghalen zonder de voorraad te veranderen',
+    notes: [
+      { app: 'eggs', text: 'Een adres weghalen laat de verkochte eieren in de voorraad staan. Uitsluiten heet nu Weghalen: uitgesloten adressen vind je onderaan Route bij Weggehaald. Daar zet je ze ook terug.', kb: 'eggs-adressen' },
+      { app: 'eggs', text: 'Bij Weghalen kun je ook de naam en het e-mailadres wissen. Dat kan niet terug.', kb: 'eggs-adressen' },
+      { app: 'eggs', text: 'Levering ontvangen openen slaat niets meer op. Pas met Alles is binnen of een ingevuld aantal telt de levering mee. Kapot kan niet meer zijn dan geleverd.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'De app onthoudt nu wanneer een verkoop of correctie is ingevoerd. Dat is voor een eenvoudigere voorraad in een volgende versie; je merkt er nu nog niets van.' },
+    ],
+  },
+  {
     version: '3.29.1', date: '2026-12-09', title: 'Meer pakjes stroopwafels',
     notes: [
       { app: 'eggs', text: 'Stroopwafels aan de deur tel je nu met plus en min, zonder maximum. Meer dan 5 pakjes kan dus gewoon.' },

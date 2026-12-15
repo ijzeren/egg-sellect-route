@@ -76,6 +76,7 @@ a.cell{text-decoration:none}
 .btn:active{transform:scale(.97);opacity:.85}
 .btn.gray{background:var(--fill);color:var(--tint)}
 .btn.gray.red{color:var(--red)}
+.btn.danger{background:var(--red);color:#fff}
 .btn.big{min-height:56px;font-size:1.06rem;border-radius:14px}
 .btn:disabled{opacity:.4}
 .btn .i{width:1.25rem;height:1.25rem;stroke-width:2.2}
@@ -127,6 +128,23 @@ a.cell{text-decoration:none}
 .banner.blue{background:var(--blue-s)} .banner.blue .i{color:var(--blue)}
 .badge{display:inline-block;font-size:.706rem;font-weight:600;border-radius:6px;padding:2px 7px;margin:3px 4px 0 0;vertical-align:middle}
 .badge.red{background:var(--red-s);color:var(--red)} .badge.blue{background:var(--blue-s);color:var(--blue)} .badge.gray{background:var(--fill);color:var(--label2)} .badge.green{background:var(--green-s);color:var(--green)}
+.badge.orange{background:var(--orange-s);color:var(--orange)}
+.banner.yellow{background:var(--note-s)} .banner.yellow>.i{color:var(--yellow)}
+.banner>div{flex:1;min-width:0}
+.banner>.nb{margin:-8px -8px 0 0;flex:none}
+.tr.orange{color:var(--orange)} .tr.red,.num.red{color:var(--red)}
+.btn.green{background:var(--green);color:#fff}
+.mt8{margin-top:8px}
+.row2{display:flex;gap:8px;margin-top:8px}
+.row2 .btn{flex:1;min-width:0;min-height:44px;padding:0 8px;font-size:.941rem;white-space:normal;line-height:1.2}
+.qcard .cell.stack{gap:10px;padding-top:14px;padding-bottom:14px}
+.qcard .btn{min-height:46px}
+.qbox{background:var(--cell);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.qbox .st{font-size:.882rem;color:var(--label2)}
+.segc.tall button{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;white-space:normal}
+.segc.tall small{font-size:.706rem;font-weight:400;color:var(--label2)}
+.cell.field .fl .sub{display:block;font-size:.765rem;color:var(--label2);font-weight:400}
+.hist-h{font-size:.765rem;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.02em;padding:14px 16px 6px}
 .progress{padding:4px 4px 14px}
 .progress .t{font-size:.882rem;color:var(--label2);margin-bottom:8px}
 .progress .t b{color:var(--label);font-weight:600}
@@ -214,6 +232,11 @@ a.cell{text-decoration:none}
 .grabber{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:6px auto 0}
 .sheet-h{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 8px;min-height:48px}
 .sheet-h .nav-t{font-weight:600}
+.sheet-h.tight{grid-template-columns:auto minmax(0,1fr) auto;gap:4px}
+.sheet-h.tight .nav-t{text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-h.tight .nb{white-space:nowrap}
+.cell.field .tr{margin-left:auto}
+.qbox{margin-top:8px}
 .sheet-c{overflow:auto;padding:0 16px 24px;-webkit-overflow-scrolling:touch}
 .acts{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateY(120%);transition:transform .3s cubic-bezier(.2,.9,.25,1);max-width:560px;margin:0 auto}
 .open .acts{transform:none}
@@ -273,7 +296,7 @@ html.pop::view-transition-old(root){animation-name:vt-out-r;z-index:2} html.pop:
 
 <script>
 'use strict';
-const APP_VERSION = '3.29.1';
+const APP_VERSION = '3.30.0';
 const KEY = 'eggselent-data-v1';
 const UIKEY = 'eggselent-ui-v1';
 
@@ -339,7 +362,7 @@ let db = load();
 let _idx = null;
 // fromServer = wijziging komt uit de synchronisatie: niet opnieuw naar de server sturen
 function save(quiet, fromServer){
-  _idx = null;
+  _idx = null; _snKey = null;
   try { localStorage.setItem(KEY, JSON.stringify(db)); if (!quiet) flashSaved(); }
   catch (e) { toast('Opslaan is mislukt: ' + e.message + '. Maak zo snel mogelijk een backup via Instellingen.', null, null, 'err'); }
   syncDiff(!fromServer);
@@ -404,14 +427,22 @@ let syncing = false, syncErr = null, syncTimer = null, renderDeferred = false;
 function hash(s){ let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + s.length.toString(36); }
 // ISO-tijden van telefoon en server (microseconden) vergelijkbaar maken
 const tsMs = s => s ? Date.parse(String(s).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T')) : 0;
+const sameTime = (a, b) => (a ? tsMs(a) : null) === (b ? tsMs(b) : null); // zelfde moment, ook als de server het anders schrijft
 
+// v3.29.2: nieuwe velden (sold_at, at, dup_ok) alleen meesturen als ze op deze telefoon echt gezet zijn. Nooit afleiden
+// voor bestaande rijen en nooit null (behalve een bewust gewiste at): de server laat een ontbrekende sleutel staan,
+// en rijen zonder nieuwe velden geven precies dezelfde rij (en hash) als v3.29.1, dus geen herpush-golf.
 function syncRecords(){
   const out = [];
   db.addresses.forEach((a, i) => out.push(['addresses', a.id, { id: a.id, street: a.street || '', number: a.number || '', name: a.name || '', email: a.email || '', freq: freqOf(a), note: a.note || '', pref_days: a.prefDays || [], sort: i, excluded: !!a.excluded }]));
-  for (const v of db.visits) out.push(['visits', v.id, { id: v.id, address_id: v.addressId, date: v.date, status: v.status, eggs: v.eggs || 0, next_date: v.nextDate || null, next_eggs: v.nextEggs ?? null, next_manual: !!v.nextManual, note: v.note || '', double: !!v.double, offered: !!v.offered, wafels: v.wafels || 0, wafels_next: v.wafelsNext ?? null }]);
+  for (const v of db.visits) out.push(['visits', v.id, { id: v.id, address_id: v.addressId, date: v.date, status: v.status, eggs: v.eggs || 0, next_date: v.nextDate || null, next_eggs: v.nextEggs ?? null, next_manual: !!v.nextManual, note: v.note || '', double: !!v.double, offered: !!v.offered, wafels: v.wafels || 0, wafels_next: v.wafelsNext ?? null, ...(v.soldAt ? { sold_at: v.soldAt } : {}) }]);
   for (const d of db.absences) out.push(['absences', d, { date: d }]);
   for (const [w, n] of Object.entries(db.orders)) out.push(['orders', w, { week_start: w, amount: n }]);
-  for (const e of db.stock || []) out.push(['stock_events', e.id, { id: e.id, date: e.date, kind: e.kind, ordered: e.ordered ?? null, delivered: e.delivered ?? null, broken: e.broken || 0, counted: e.counted ?? null, box6: e.box6 ?? null, box10: e.box10 ?? null, moment: e.moment || null, qty: e.qty ?? null, note: e.note || '' }]);
+  for (const e of db.stock || []) {
+    if (isEmptyEv(e) && !H['stock_events:' + e.id]) continue; // net aangemaakt en nog leeg: pas sturen als er iets in staat
+    out.push(['stock_events', e.id, { id: e.id, date: e.date, kind: e.kind, ordered: e.ordered ?? null, delivered: e.delivered ?? null, broken: e.broken || 0, counted: e.counted ?? null, box6: e.box6 ?? null, box10: e.box10 ?? null, moment: e.moment || null, qty: e.qty ?? null, note: e.note || '',
+      ...('at' in e ? { at: e.at ?? null } : {}), ...(e.dupOk ? { dup_ok: true } : {}) }]);
+  }
   out.push(['settings', 'team', { walk_days: db.settings.walkDays, order_round: db.settings.orderRound || 1, absence_script: db.settings.absenceScript || '', margin_pct: db.settings.marginPct ?? 10, order_dow: db.settings.orderDow ?? 5, delivery_dow: db.settings.deliveryDow ?? 3, stroop_weeks: (db.settings.stroopWeeks || []).slice().sort(), stroop_lead: db.settings.stroopLead ?? 2 }]);
   return out;
 }
@@ -554,17 +585,24 @@ async function pushDigest(){
     const open = plan(d).shown.filter(x => !x.today);
     rows.push({ key: 'day:' + d, payload: { open: open.length, eggs: sum(open, x => x.exp || 0), absent: isAbsent(d) } });
   }
-  for (const k of [0, 1]) { const W = addDays(weekStart(T), 7 * k); rows.push({ key: 'week:' + W, payload: { week: isoWeek(W), advice: orderAdvice(W).adviceMain } }); }
-  if (stockEvents().some(e => e.kind === 'delivery' && e.delivered != null)) { // met voorraad: advies per levering (vervangt het weekgetal)
-    const sp = supplyPlan(), key = 'week:' + weekStart(sp.delivery), row = rows.find(r => r.key === key);
-    const payload = { week: isoWeek(sp.delivery), advice: sp.advice, delivery: sp.delivery, stock: sp.stock };
-    if (row) row.payload = payload; else rows.push({ key, payload });
+  // Besteladvies: één betekenis, dezelfde als Planning → Bestellen. Sleutel order:<leverdag>; de push-functie gebruikt hem
+  // alleen op de besteldag zelf en als hij minder dan 24 uur oud is. Zonder voorraad blijft week:<maandag> de verwachte weekverkoop.
+  let order = null;
+  if (stockEvents().some(e => e.kind === 'delivery' || e.kind === 'count')) {
+    const sp = supplyPlan();
+    order = { key: 'order:' + sp.delivery, payload: { delivery: sp.delivery, orderDate: sp.orderDate, advice: sp.advice, stock: sp.stock } };
+    rows.push(order);
+  } else { // zonder voorraad: zoals vroeger de verwachte weekverkoop (week:<maandag>)
+    for (const k of [0, 1]) { const W = addDays(weekStart(T), 7 * k); rows.push({ key: 'week:' + W, payload: { week: isoWeek(W), advice: orderAdvice(W).adviceMain } }); }
   }
-  const h = hash(JSON.stringify(rows));
+  const h = hash(JSON.stringify(rows) + T); // minstens één keer per dag opnieuw, zodat computedAt vers blijft
   if (S.digestHash === h + S.team.id) return;
   const now = new Date().toISOString();
+  if (order) order.payload.computedAt = now;
   await api('/rest/v1/team_digest?on_conflict=team_id,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: rows.map(r => ({ team_id: S.team.id, key: r.key, payload: r.payload, updated_at: now })) });
   S.digestHash = h + S.team.id; saveS();
+  // oudere order:-regels weg: alleen de huidige leverdag geldt
+  if (order) api(`/rest/v1/team_digest?team_id=eq.${S.team.id}&key=like.order:*&key=neq.${encodeURIComponent(order.key)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => {});
 }
 // Getal op het app-icoon: open adressen van vandaag
 let badgeTimer = null;
@@ -608,15 +646,26 @@ async function push(){
     if (isAdmin()) await api(`/rest/v1/teams?id=eq.${S.team.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: Object.assign({}, st.row, { settings_updated_at: st.u }) });
     done(st);
   }
-  for (const t of TABLES) for (const del of [false, true]) {
-    const list = entries.filter(e => e.t === t && !!e.del === del);
-    for (let i = 0; i < list.length; i += 500) {
-      const chunk = list.slice(i, i + 500);
-      await api(`/rest/v1/${t}?on_conflict=${CONFLICT[t]}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: chunk.map(e => Object.assign({}, e.row, { team_id: S.team.id, updated_at: e.u, deleted: del })) });
-      chunk.forEach(done); saveS();
-    }
+  for (const { t, del, chunk } of pushChunks(entries)) {
+    await api(`/rest/v1/${t}?on_conflict=${CONFLICT[t]}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: chunk.map(e => Object.assign({}, e.row, { team_id: S.team.id, updated_at: e.u, deleted: del })) });
+    chunk.forEach(done); saveS();
   }
+}
+// Per tabel, verwijderd of niet, en per set sleutels van de rij; elk stuk hooguit 500 rijen. De server weigert een
+// bulk-upsert met verschillende sleutels per rij (PGRST102), en zo blijft een ontbrekende sleutel (bijv. sold_at) staan.
+function pushChunks(entries){
+  const out = [];
+  for (const t of TABLES) for (const del of [false, true]) {
+    const groups = new Map();
+    for (const e of entries) if (e.t === t && !!e.del === del) {
+      const k = Object.keys(e.row).sort().join(',');
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(e);
+    }
+    for (const list of groups.values()) for (let i = 0; i < list.length; i += 500) out.push({ t, del, chunk: list.slice(i, i + 500) });
+  }
+  return out;
 }
 async function pull(){
   const tid = S.team.id;
@@ -648,11 +697,13 @@ async function pull(){
     Object.assign(db.settings, { walkDays: team.walk_days || [], orderRound: team.order_round || 1, absenceScript: team.absence_script || '', marginPct: team.margin_pct ?? 10, orderDow: team.order_dow ?? 5, deliveryDow: team.delivery_dow ?? 3, stroopWeeks: (team.stroop_weeks || []).map(String).sort(), stroopLead: team.stroop_lead ?? 2 });
     S.settingsU = team.settings_updated_at; if (pend) delete S.outbox['settings:team']; changed = true;
   }
-  // v3.25: voorraad één keer helemaal opnieuw ophalen. Een telefoon op een oudere versie kan een telling al hebben
-  // opgehaald zonder 'moment' (vóór/na de ronde) en zou die anders nooit meer binnenkrijgen.
-  const fullStock = !!S.lastPull && !S.stockFull325;
+  // v3.29.2: bezoeken en voorraad één keer helemaal opnieuw ophalen, zodat sold_at, at en dup_ok overal binnenkomen.
+  const fullTimes = !!S.lastPull && !S.full3292;
+  // v3.30: voorraad één keer helemaal opnieuw ophalen, zodat bij elke regel staat wie hem invoerde (vervangt de
+  // v3.25-truc stockFull325: die haalde ook alles op).
+  const fullBy = !!S.lastPull && !S.full330;
   for (const t of TABLES) {
-    const sinceT = t === 'stock_events' && fullStock ? null : since;
+    const sinceT = (t === 'stock_events' && fullBy) || ((t === 'visits' || t === 'stock_events') && fullTimes) ? null : since;
     for (let off = 0; ; off += 1000) {
       const rows = await api(`/rest/v1/${t}?team_id=eq.${tid}${sinceT ? '&server_ts=gt.' + encodeURIComponent(sinceT) : ''}&order=server_ts.asc&limit=1000&offset=${off}`);
       for (const r of rows) { if (mergeRow(t, r)) changed = true; if (!maxTs || tsMs(r.server_ts) > tsMs(maxTs)) maxTs = r.server_ts; }
@@ -661,7 +712,7 @@ async function pull(){
   }
   if (changed) sortAddresses();
   S.lastPull = maxTs || team.server_ts; // servertijd, niet de klok van de telefoon
-  S.stockFull325 = true;
+  S.full3292 = true; S.full330 = true;
   saveS();
   if (changed) { save(true, true); safeRender(); }
 }
@@ -684,8 +735,10 @@ function mergeRow(t, r){
     const i = db.visits.findIndex(v => v.id === r.id);
     if (r.deleted) { if (i < 0) return false; db.visits.splice(i, 1); return true; }
     const v = { id: r.id, addressId: r.address_id, date: r.date, status: r.status, eggs: r.eggs, nextDate: r.next_date, nextEggs: r.next_eggs, nextManual: r.next_manual, note: r.note, double: r.double, offered: r.offered, wafels: r.wafels || 0, wafelsNext: r.wafels_next ?? null, ts: tsMs(r.updated_at) };
-    if (i >= 0 && ['addressId', 'date', 'status', 'eggs', 'nextDate', 'nextEggs', 'nextManual', 'note', 'double', 'offered', 'wafels', 'wafelsNext'].every(k => (db.visits[i][k] ?? null) === (v[k] ?? null))) return false;
-    if (i < 0) db.visits.push(v); else db.visits[i] = Object.assign(db.visits[i], v);
+    if (r.sold_at) v.soldAt = r.sold_at; // leeg = afwezig (zo blijft de rij gelijk aan die van v3.29.1)
+    if (i >= 0 && ['addressId', 'date', 'status', 'eggs', 'nextDate', 'nextEggs', 'nextManual', 'note', 'double', 'offered', 'wafels', 'wafelsNext'].every(k => (db.visits[i][k] ?? null) === (v[k] ?? null))
+      && sameTime(db.visits[i].soldAt, v.soldAt)) return false;
+    if (i < 0) db.visits.push(v); else { db.visits[i] = Object.assign(db.visits[i], v); if (!v.soldAt) delete db.visits[i].soldAt; }
     return true;
   }
   if (t === 'absences') {
@@ -702,7 +755,11 @@ function mergeRow(t, r){
     const i = db.stock.findIndex(e => e.id === r.id);
     if (r.deleted) { if (i < 0) return false; db.stock.splice(i, 1); return true; }
     const e = { id: r.id, date: r.date, kind: r.kind, ordered: r.ordered, delivered: r.delivered, broken: r.broken || 0, counted: r.counted, box6: r.box6 ?? null, box10: r.box10 ?? null, moment: r.moment || null, qty: r.qty ?? null, note: r.note || '' };
-    if (i >= 0 && Object.keys(e).every(k => (db.stock[i][k] ?? null) === (e[k] ?? null))) return false;
+    if (r.at) e.at = r.at;          // leeg = afwezig
+    if (r.dup_ok) e.dupOk = true;   // alleen als het gezet is
+    if (r.updated_by) e.by = r.updated_by; // wie het het laatst wijzigde (namen in de geschiedenis)
+    if (i >= 0 && Object.keys(e).every(k => k === 'at' || (db.stock[i][k] ?? null) === (e[k] ?? null))
+      && sameTime(db.stock[i].at, e.at) && !!db.stock[i].dupOk === !!e.dupOk) return false;
     if (i < 0) db.stock.push(e); else db.stock[i] = e;
     return true;
   }
@@ -963,52 +1020,140 @@ function realisation(beforeWeek){
 const teamRatioOf = r => r.weeks >= 1 && r.agreed >= 100 && r.ratio != null ? Math.min(1.1, Math.max(0.5, r.ratio)) : 1;
 // Echte verkoop in de laatste afgeronde weken (nieuwste eerst), om de verwachting naast te leggen
 const recentSales = r => r.perWeek.filter(p => p.sold > 0).slice(-4).reverse();
-/* ---------- voorraad (FIFO) en besteladvies per leverperiode ---------- */
+/* ---------- voorraad: één rekenregel (v3.30) ---------- */
 const stockEvents = () => db.stock || [];
-function salesByDate(from, to){
-  const m = new Map();
-  for (const v of db.visits) if (DEC(v) && v.eggs && v.date >= from && v.date <= to) m.set(v.date, (m.get(v.date) || 0) + v.eggs);
-  return m;
-}
-// Voorraad aan het eind van dag asOf. FIFO: verkoop en verlies gaan van de oudste levering af.
-// Volgorde op een dag: leveringen, tellingen "vóór de ronde" (moment start), verkoop, correcties, tellingen "na de ronde".
-// Elke verkoop gaat dus meteen van de voorraad af; een telling zet de voorraad op het getelde aantal op haar moment.
-// Verkoop vóór de eerste levering telt niet mee. Negatieve voorraad = tekort (meer verkocht dan er was).
 const isAdjust = e => e.kind === 'adjust' && e.qty != null && e.qty !== 0;
-function stockAt(asOf){
-  const ev = stockEvents().filter(e => e.date <= asOf);
-  const dels = ev.filter(e => e.kind === 'delivery' && e.delivered != null).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-  if (!dels.length) return null;
-  const start = dels[0].date, sales = salesByDate(start, asOf);
-  const counts = ev.filter(e => e.kind === 'count' && e.counted != null && e.date >= start);
-  const adjs = ev.filter(e => isAdjust(e) && e.date >= start);
-  const dates = [...new Set([...dels.map(e => e.date), ...sales.keys(), ...counts.map(e => e.date), ...adjs.map(e => e.date)])].sort();
-  const batches = [], diffs = {}, days = [];
-  let debt = 0, sold = 0, loss = 0, found = 0, broken = 0, adjIn = 0, adjOut = 0;
-  const level = () => sum(batches, b => b.left) - debt;
-  const take = n => { for (const b of batches) { if (n <= 0) break; const t = Math.min(b.left, n); b.left -= t; n -= t; } debt += n; };
-  const add = b => { const pay = Math.min(debt, b.left); b.left -= pay; debt -= pay; batches.push(b); };
-  for (const d of dates) {
-    const day = { date: d, begin: level(), inn: 0, broken: 0, sold: 0, adj: 0, counted: 0 };
-    const s1 = sales.get(d) || 0;
-    const count = c => {
-      const have = level(), diff = c.counted - have;
-      diffs[c.id] = { have, diff, sold: s1, moment: c.moment === 'start' ? 'start' : 'end' };
-      day.counted += diff;
-      if (diff < 0) { loss -= diff; take(-diff); } else if (diff > 0) { found += diff; add({ id: c.id, date: d, net: diff, left: diff, extra: true }); }
-    };
-    for (const e of dels) if (e.date === d) { const net = Math.max(0, (e.delivered || 0) - (e.broken || 0)); broken += e.broken || 0; day.inn += net; day.broken += e.broken || 0; add({ id: e.id, date: d, net, left: net }); }
-    for (const c of counts) if (c.date === d && c.moment === 'start') count(c);
-    if (s1) { sold += s1; day.sold = s1; take(s1); }
-    for (const a of adjs) if (a.date === d) {
-      day.adj += a.qty;
-      if (a.qty < 0) { adjOut -= a.qty; take(-a.qty); } else { adjIn += a.qty; add({ id: a.id, date: d, net: a.qty, left: a.qty, extra: true }); }
+// >>> stock-now: letterlijk gelijk aan scripts/lib/stock-new.mjs (tests/eggs-stock.test.mjs bewaakt dat).
+// Voorraad nu = laatste telling + wat er daarna binnenkwam − wat er daarna verkocht of eraf ging. "Daarna" volgt uit vaste
+// tijdstippen: visits.sold_at (eerste invoer van de verkoop) en stock_events.at (telling: moment van tellen; correctie:
+// moment van invoeren als de datum vandaag is; levering: kwam na de telling). Zonder tijden de volgorde van vóór v3.30.
+// Begin = vroegste levering (geleverd ingevuld) of telling. Volgorde binnen een dag, per vak:
+//   0 binnen-levering (ook "Ja, zat in de telling"), behalve "kwam na de telling"
+//   1 telling vóór de ronde (moment start) zonder tijd: oude tellingen
+//   2 alles met een tijd: tellingen, verkoop, correcties en een levering die na een getimede telling kwam
+//     (bij gelijke tijd levering < telling < verkoop < correctie); verkoop en correcties zonder tijd daarna
+//   3 bestellingen die al meetellen (stock_from ≤ leverdag ≤ vandaag, nog niet bevestigd), ook met een tijd
+//   4 telling eind van de dag zonder tijd ("Gisteravond", oude tellingen), op id = volgorde van aanmaken
+// Niet gekomen = 0 geleverd bij een bestelling: telt nergens mee. Leeg (niets besteld, niets geleverd) ook niet.
+const STOCK_FROM_DEFAULT = '2026-12-21'; // releasedatum van v3.30.0: vaste datum, nooit naar voren zetten
+const atMs = ts => (ts ? tsMs(ts) : Infinity);
+const localDay = ts => ymd(new Date(tsMs(ts)));
+const validAt = e => (e.at && localDay(e.at) === e.date ? e.at : null);
+const delState = d => d.delivered == null ? ((d.ordered || 0) > 0 ? 'ordered' : 'empty') : d.delivered === 0 && (d.ordered || 0) > 0 ? 'missed' : 'received';
+const delNet = d => (d.delivered != null ? Math.max(0, d.delivered - Math.min(d.broken || 0, d.delivered)) : (d.ordered || 0));
+const inChain = (d, T, from) => (d.delivered != null && d.date <= T) || (delState(d) === 'ordered' && from <= d.date && d.date <= T);
+const liveDel = d => d.kind === 'delivery' && !d.deleted && (delState(d) === 'ordered' || (delState(d) === 'received' && d.delivered > 0));
+const saleMs = v => { const t = atMs(v.soldAt); return t < Infinity && localDay(v.soldAt) === v.date ? t : Infinity; };
+const cmpKey = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0; };
+function makeStockNow({ stock = [], visits = [], from }){
+  if (!from) throw new Error('stock_from ontbreekt');
+  const ev = stock.filter(e => !e.deleted);
+  const timed = ev.filter(e => e.kind === 'count' && e.counted != null && validAt(e));
+  // een levering met een tijd telt alleen als "kwam na de telling" als er die dag een getimede telling vóór die tijd ligt
+  const afterCount = d => { const a = validAt(d); return !!a && timed.some(c => c.date === d.date && atMs(c.at) < atMs(a)); };
+  const key = (type, e) => {
+    if (type === 'delivery') return delState(e) === 'ordered' ? [3, 0, 0, e.id] : afterCount(e) ? [2, atMs(e.at), 0, e.id] : [0, 0, 0, e.id];
+    if (type === 'count') { const a = validAt(e); return a ? [2, atMs(a), 1, e.id] : e.moment === 'start' ? [1, 0, 0, e.id] : [4, 0, 0, e.id]; }
+    if (type === 'sale') return [2, saleMs(e), 2, e.id];
+    const a = validAt(e); return [2, a ? atMs(a) : Infinity, 3, e.id];
+  };
+  return function stockNow(T){
+    const dels = ev.filter(e => e.kind === 'delivery' && inChain(e, T, from));
+    const counts = ev.filter(e => e.kind === 'count' && e.counted != null && e.date <= T);
+    const ds = [...dels, ...counts].map(e => e.date).sort();
+    if (!ds.length) return null;
+    const start = ds[0], byDay = new Map();
+    const put = (type, e) => { if (e.date < start || e.date > T) return; if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push({ type, e, k: key(type, e) }); };
+    dels.forEach(e => put('delivery', e)); counts.forEach(e => put('count', e));
+    ev.filter(isAdjust).forEach(e => put('adjust', e));
+    visits.filter(v => !v.deleted && DEC(v) && v.eggs > 0).forEach(v => put('sale', v));
+    let level = 0; const days = [], diffs = {}, chain = [];
+    for (const D of [...byDay.keys()].sort()) {
+      const day = { date: D, begin: level, inn: 0, sold: 0, adj: 0, diff: 0, open: 0, min: level };
+      for (const x of byDay.get(D).sort((a, b) => cmpKey(a.k, b.k))) {
+        const e = x.e, before = level;
+        if (x.type === 'delivery') { const n = delNet(e); level += n; day.inn += n; if (delState(e) === 'ordered') day.open += n; }
+        else if (x.type === 'sale') { level -= e.eggs; day.sold += e.eggs; }
+        else if (x.type === 'adjust') { level += e.qty; day.adj += e.qty; }
+        else { diffs[e.id] = { before: level, diff: e.counted - level }; day.diff += e.counted - level; level = e.counted; }
+        day.min = Math.min(day.min, level);
+        chain.push({ date: D, type: x.type, id: e.id, slot: x.k[0], ms: x.k[1], before, level });
+      }
+      day.end = level; days.push(day);
     }
-    for (const c of counts) if (c.date === d && c.moment !== 'start') count(c);
-    day.end = level(); days.push(day);
-  }
-  return { start, batches, stock: level(), sold, loss, found, broken, adjIn, adjOut, diffs, days };
+    const dups = stockDups(ev, T), open = dels.filter(d => delState(d) === 'ordered');
+    const last = [...chain].reverse().find(c => c.type === 'count');
+    return { T, from, stock: level, open: open.reduce((s, d) => s + delNet(d), 0), openList: open.map(d => d.id), days, diffs, anchor: last ? last.id : null, dups, start, chain };
+  };
 }
+// Dubbel: twee of meer leveringen of bestellingen op één datum (14 dagen terug en alles vooruit), tenzij "klopt" (dup_ok).
+function stockDups(stock, T){
+  const recent = addDays(T, -14), byDate = {};
+  for (const d of stock) if (liveDel(d) && d.date >= recent) (byDate[d.date] ||= []).push(d);
+  return Object.keys(byDate).filter(D => byDate[D].length >= 2 && !byDate[D].every(d => d.dupOk)).sort();
+}
+// Besteladvies: voor de eerste vaste leverdag ná de laatste levering of bestelling; ligt die vóór vandaag, dan de eerste
+// vaste leverdag vanaf vandaag. Zo telt een bestelling op een andere dag dan de vaste leverdag ook mee.
+function adviceDay(stock, T, deliveryDow){
+  const last = stock.filter(liveDel).map(e => e.date).sort().pop();
+  return !last || last < T ? nextOnDow(T, deliveryDow, true) : nextOnDow(last, deliveryDow, false);
+}
+// Naar boven afronden: er is bij de levering daarna altijd minstens de marge over.
+function adviceCalc({ stock, onWay, before, period, marginPct, round }){
+  const atDel = stock + onWay - before, target = period * (1 + Math.max(0, marginPct) / 100), rnd = round || 1;
+  const need = Math.max(0, Math.round((target - atDel) * 100) / 100);
+  const advice = Math.max(0, Math.ceil(need / rnd - 1e-9)) * rnd;
+  return { atDel, target: Math.round(target), advice, leftover: atDel + advice - period };
+}
+// Groot verschil bij een telling: 100 of meer, of minstens 30 én 25 % van de stand vóór de telling.
+const bigDiff = (diff, before) => Math.abs(diff) >= 100 || (Math.abs(diff) >= 30 && Math.abs(diff) >= 0.25 * Math.max(0, before));
+// Tellen. choice 'now' (vandaag, at = nu) of 'yesterday' (gisteren, eind van de dag, geen tijd). Staat er op die dag een
+// bestelling open (≥ stock_from), dan eerst "Zit de levering in je telling?" zonder standaard: Ja = binnen, zonder tijd
+// (vak 0); Nee = blijft besteld en krijgt meteen at = telling + 1 s (vak 3, na bevestigen vak 2; bevestigen vraagt het dan
+// niet opnieuw). Bij Gisteravond (geen tijd) blijft Nee gewoon besteld. missed = ids die de teller op Niet gekomen zette.
+function countPlan({ stock, visits, from, T, now, choice, counted, answer = null, id, missed = [] }){
+  const date = choice === 'now' ? T : addDays(T, -1), nowMs = tsMs(now);
+  const openDel = stock.filter(e => e.kind === 'delivery' && !e.deleted && delState(e) === 'ordered' && e.date === date && e.date >= from && !missed.includes(e.id));
+  const needsQuestion = openDel.length > 0, canSave = !needsQuestion || answer === 'ja' || answer === 'nee';
+  const count = choice === 'now'
+    ? { id, date, kind: 'count', counted, at: now, moment: visits.some(v => v.date === date && DEC(v) && v.eggs > 0 && (saleMs(v) <= nowMs || saleMs(v) === Infinity)) ? 'end' : 'start' }
+    : { id, date, kind: 'count', counted, moment: 'end' }; // moment ook voor oude telefoons
+  const next = stock.map(e => missed.includes(e.id) ? { ...e, delivered: 0, broken: 0 } : !openDel.includes(e) || !canSave ? e
+    : answer === 'ja' ? { ...e, delivered: e.ordered, broken: 0, ...('at' in e ? { at: null } : {}) }
+    : count.at ? { ...e, at: new Date(nowMs + 1000).toISOString() } : e);
+  return { date, canSave, needsQuestion, openDel: openDel.map(d => d.id), count, stock: [...next, count] };
+}
+// Binnen-levering op een dag waarop al met een tijd is geteld, en de levering heeft nog geen tijd: welke telling (de
+// eerste van die dag) hoort bij de vraag "Lag deze levering er al toen … telde?". Geen vraag als hij al een tijd heeft.
+function deliveryQuestion(stock, d){
+  if (!(d.delivered > 0) || validAt(d)) return null;
+  return stock.filter(e => e.kind === 'count' && !e.deleted && e.counted != null && e.date === d.date && validAt(e)).sort((a, b) => atMs(a.at) - atMs(b.at))[0] || null;
+}
+// Antwoord verwerken: Nee = at op die telling + 1 s (kwam erna); Ja = geen tijd (zat in de telling).
+const deliveryAnswer = (d, count, answer) => !count ? d : answer === 'nee' ? { ...d, at: new Date(atMs(count.at) + 1000).toISOString() } : 'at' in d ? { ...d, at: null } : d;
+// Oude levering achteraf (03C), vóór Bewaar. 'info': er ligt een telling ná de levering → voorraad nu blijft, het
+// verschil bij die telling verandert. 'warn': vóór het begin, zonder telling erna, en voorraad nu daalt. Anders niets.
+function backdateNotice({ stock, visits, from, T, delivery }){
+  const r0 = makeStockNow({ stock, visits, from })(T);
+  const r1 = makeStockNow({ stock: [...stock.filter(e => e.id !== delivery.id), delivery], visits, from })(T);
+  if (!r0 || !r1) return { type: null };
+  const i = r1.chain.findIndex(c => c.type === 'delivery' && c.id === delivery.id);
+  const later = i < 0 ? null : r1.chain.slice(i + 1).find(c => c.type === 'count');
+  if (later && r0.diffs[later.id] && r0.diffs[later.id].diff !== r1.diffs[later.id].diff) return { type: 'info', stock: r1.stock, count: later.id, diffWas: r0.diffs[later.id].diff, diff: r1.diffs[later.id].diff };
+  if (delivery.date < r0.start && r1.stock < r0.stock) return { type: 'warn', before: r0.stock, after: r1.stock };
+  return { type: null };
+}
+// <<< stock-now
+// Vanaf welke leverdag een bestelling al meetelt: één vaste datum (releasedatum) voor alle gezinnen en telefoons.
+const stockFrom = () => STOCK_FROM_DEFAULT;
+let _snKey = null, _snVal = null;
+function stockNow(T){
+  T = T || todayStr();
+  const k = T + '|' + stockFrom();
+  if (_snKey !== k) { _snKey = k; _snVal = makeStockNow({ stock: stockEvents(), visits: db.visits, from: stockFrom() })(T); }
+  return _snVal;
+}
+const stockWith = (stock, T) => makeStockNow({ stock, visits: db.visits, from: stockFrom() })(T || todayStr());
 // Hoe betrouwbaar is een klant (thuis, en het afgesproken aantal genomen): verkocht ÷ afgesproken, laatste 8 afgeronde weken.
 function addressReliability(){
   const cur = weekStart(todayStr()), out = new Map();
@@ -1044,49 +1189,23 @@ function expectedBetween(from, to){
 const nextOnDow = (from, d, incl) => { for (let i = incl ? 0 : 1; i < 15; i++) { const x = addDays(from, i); if (dow(x) === d) return x; } return from; };
 // Lege levering: niets besteld en niets geleverd (bijv. "Levering toevoegen" niet afgemaakt). Telt nergens mee.
 const isEmptyDelivery = e => e.kind === 'delivery' && e.delivered == null && !((e.ordered || 0) > 0);
-// Leveringen die nog niet in de voorraad zitten: besteld (geleverd nog leeg), of geleverd met een datum na vandaag
-const incoming = T => stockEvents().filter(e => e.kind === 'delivery' && (e.delivered == null ? (e.ordered || 0) > 0 && e.date >= T : e.date > T)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-const incomingQty = e => e.delivered != null ? Math.max(0, e.delivered - (e.broken || 0)) : (e.ordered || 0);
-const overdueDeliveries = T => stockEvents().filter(e => e.kind === 'delivery' && e.delivered == null && (e.ordered || 0) > 0 && e.date < T);
+// Invoer zonder inhoud (net geopend en nog niets ingevuld): wordt bij sluiten weggegooid en niet naar de server gestuurd.
+const isEmptyEv = e => isWafelEv(e) ? (e.kind === 'wafelin' ? e.delivered == null : e.counted == null) : isBoxEv(e) ? e.box6 == null && e.box10 == null : e.kind === 'count' ? e.counted == null : e.kind === 'adjust' ? !e.qty : isEmptyDelivery(e);
 const prevOnDow = (before, d) => { for (let i = 1; i < 8; i++) { const x = addDays(before, -i); if (dow(x) === d) return x; } return before; };
-// Besteladvies voor de eerstvolgende levering waarvoor nog niets is vastgelegd (besteld of geleverd).
-// Die levering moet de verkoop dekken tot de levering erop, plus de marge. Marge = wat er bij de volgende
-// levering over is, als % van de verkoop in die periode. Is de besteldag van die levering al voorbij, dan is
-// er waarschijnlijk buiten de app besteld: dan vraagt de app wat er besteld is (overdue).
+// Besteladvies (v3.30) voor de eerste vaste leverdag ná de laatste levering of bestelling (adviceDay). Die levering moet
+// de verkoop dekken tot de vaste leverdag erna, plus de marge. Voorraad bij de levering = voorraad nu + onderweg (vóór die
+// dag) − verwachte verkoop tot dan. Is de besteldag al voorbij, dan is er waarschijnlijk buiten de app besteld (overdue).
 function supplyPlan(){
-  const s = db.settings, T = todayStr(), m = Math.max(0, +(s.marginPct ?? 10)) / 100;
-  const hasDel = D => stockEvents().some(e => e.kind === 'delivery' && e.date === D && !isEmptyDelivery(e));
-  let delivery = nextOnDow(T, s.deliveryDow ?? 3, true);
-  if (hasDel(delivery)) delivery = addDays(delivery, 7);
-  const orderDate = prevOnDow(delivery, s.orderDow ?? 5), nextDel = addDays(delivery, 7), overdue = orderDate < T;
-  const st = stockAt(T), stock = st ? st.stock : 0;
-  // onderweg: besteld en nog niet binnen, of al ingevuld met een datum in de toekomst
-  const pendingList = incoming(T).filter(e => e.date < delivery);
-  const pending = sum(pendingList, e => incomingQty(e));
+  const s = db.settings, T = todayStr(), stock = stockEvents(), marginPct = Math.max(0, +(s.marginPct ?? 10));
+  const delivery = adviceDay(stock, T, s.deliveryDow ?? 3), nextDel = addDays(delivery, 7);
+  const orderDate = prevOnDow(delivery, s.orderDow ?? 5), overdue = orderDate < T;
+  const st = stockNow(T), stockN = st ? st.stock : 0;
+  const wayList = stock.filter(e => liveDel(e) && e.date > T).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const onWayList = wayList.filter(e => e.date < delivery), onWay = sum(onWayList, delNet);
   const before = expectedBetween(T, addDays(delivery, -1)), period = expectedBetween(delivery, addDays(nextDel, -1));
-  const atDelivery = stock + pending - before.total, target = period.total * (1 + m), rnd = s.orderRound || 1;
-  const advice = Math.max(0, Math.round(Math.max(0, target - atDelivery) / rnd) * rnd);
-  const leftover = Math.round(atDelivery + advice - period.total);
-  const existing = stockEvents().find(e => e.kind === 'delivery' && e.date === delivery && !isEmptyDelivery(e));
-  return { T, m, orderDate, overdue, delivery, nextDel, st, stock, pending, pendingList, before, period, atDelivery: Math.round(atDelivery), target: Math.round(target), advice, leftover, pct: period.total > 0 ? leftover / period.total : null, existing };
+  const c = adviceCalc({ stock: stockN, onWay, before: before.total, period: period.total, marginPct, round: s.orderRound || 1 });
+  return { T, m: marginPct / 100, orderDate, overdue, delivery, nextDel, st, stock: stockN, wayList, onWayList, onWay, before, period, ...c, pct: period.total > 0 ? c.leftover / period.total : null };
 }
-// Per leverperiode: wat er geleverd en verkocht is en wat er over was bij de volgende levering
-function periodHistory(){
-  const dels = stockEvents().filter(e => e.kind === 'delivery' && e.delivered != null).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-  const out = [];
-  for (let i = 0; i < dels.length; i++) {
-    const from = dels[i].date, nextE = dels.slice(i + 1).find(e => e.date > from), next = nextE ? nextE.date : null;
-    if (i > 0 && dels[i - 1].date === from) continue;
-    if (!next && from > todayStr()) continue; // levering in de toekomst: nog geen periode
-    const to = next ? addDays(next, -1) : todayStr();
-    const net = sum(dels.filter(e => e.date === from), e => Math.max(0, (e.delivered || 0) - (e.broken || 0)));
-    const soldP = sum([...salesByDate(from, to).values()]);
-    const left = next ? (stockAt(to) || { stock: 0 }).stock : null;
-    out.push({ from, to, next, net, sold: soldP, left, pct: next && soldP ? left / soldP : null, first: i === 0 });
-  }
-  return out.reverse();
-}
-const soldIn = (T) => { const TE = addDays(T, 6); return sum(db.visits.filter(v => v.date >= T && v.date <= TE && DEC(v)), v => v.eggs || 0); };
 
 /* ---------- stroopwafels (niet elke week) ---------- */
 // Pakjes aan de deur: plus/min zonder bovengrens. Bij aankondigen betekent leeg (null) "nog niet gevraagd" en 0 "wil geen".
@@ -1324,8 +1443,9 @@ function vHome(){
   const total = p.shown.length;
   h += `<div class="progress"><div class="t"><b class="num">${done} van ${total}</b> gedaan · <span class="num">${eggs}</span> verkocht${wafToday ? ` · <span class="num">${wafToday}</span> pk` : ''} · nog <span class="num">${expOpen}</span> mee</div>
     <div class="bar-bg" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><div class="bar-fg" style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div></div>`;
-  { const st = stockAt(D); if (st) { const old = st.batches.find(b => b.left > 0);
-    h += `<div class="grp mb"><button class="cell" data-act="tab" data-v="order"><span class="ico" style="background:${st.stock < (expOpen || 0) ? 'var(--red)' : 'var(--tint)'}">${I('box')}</span><span class="tx"><span class="tt">Voorraad <b class="num">${st.stock}</b>${expOpen ? ` · nodig vandaag ${expOpen}` : ''}</span>${old ? `<span class="st">Eerst die van ${esc(fmtShort(old.date))} (${old.left} over)</span>` : ''}</span>${chev()}</button></div>`; } }
+  // voorraad nu: alleen bij vandaag (op een andere dag hoort er geen getal bij)
+  if (D === T) { const st = stockNow(T); if (st) { const short = st.stock < expOpen;
+    h += `<div class="grp mb"><button class="cell" data-act="stockwhy"><span class="ico" style="background:${short ? 'var(--red)' : 'var(--tint)'}">${I('box')}</span><span class="tx"><span class="tt">Voorraad nu <b class="num">${st.stock}</b>${st.open ? ' <span class="badge orange">nog niet bevestigd</span>' : ''}</span>${expOpen ? `<span class="st" ${short ? 'style="color:var(--red)"' : ''}>${short ? 'Te weinig' : 'Genoeg'}: nog ${expOpen} nodig</span>` : ''}</span>${chev()}</button></div>`; } }
   if (next) h += `<button class="btn big mb" data-act="open" data-id="${next.a.id}">${done ? 'Verder' : 'Start'} bij ${esc(label(next.a))}${I('chevR')}</button>`;
   else if (total) h += `<div class="banner mb">${I('check')}<div><b>Alles gedaan voor vandaag.</b></div></div>`;
   else h += `<div class="empty">${I('check')}<h2>Niets gepland</h2><p>Er staan vandaag geen adressen in de ronde.</p></div>`;
@@ -1387,7 +1507,7 @@ function vHouse(){
   if (prefs.length) sub.push('voorkeur ' + prefs.map(d => DAYS[d]).join(' / '));
   let badges = item ? item.badges.map(b => `<span class="badge ${b[0] === 'bad' ? 'red' : b[0] === 'info' ? 'blue' : 'gray'}">${esc(b[1])}</span>`).join('') : '';
   if (pos < 0 && item && item.reason) badges += `<span class="badge gray">${esc(item.reason)}</span>`;
-  if (a.excluded) badges += '<span class="badge red">Uitgesloten van de route</span>';
+  if (a.excluded) badges += '<span class="badge red">Weggehaald</span>';
   h += `<div class="addr"><h1 tabindex="-1">${esc(label(a))}</h1>${sub.length ? `<div class="sub">${sub.join(' · ')}</div>` : ''}${badges ? `<div>${badges}</div>` : ''}</div>`;
   if (a.note) h += `<div class="callout">${I('note')}<div>${esc(a.note)}</div></div>`;
   if (a.email) h += `<div class="mb">${grp(`<a class="cell" href="mailto:${esc(a.email)}" style="text-decoration:none"><span class="ico" style="background:var(--blue)">${I('mail')}</span><span class="tx"><span class="tt" style="color:var(--tint)">${esc(a.email)}</span></span>${chev()}</a>`)}</div>`;
@@ -1580,109 +1700,179 @@ function vOrder(){
   return h + '</main>' + tabs('order');
 }
 
-function supplySection(){
-  const sp = supplyPlan(), st = sp.st, mPct = Math.round(sp.m * 100), rnd = db.settings.orderRound || 1;
+/* ---------- Planning: voorraad, bestellen en geschiedenis (v3.30) ---------- */
+const hm = ts => { const d = new Date(typeof ts === 'number' ? ts : tsMs(ts)); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const sgn = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+const mn = n => typeof n === 'number' && n < 0 ? `−${-n}` : n; // min-teken voor negatieve standen
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const whoName = uid => { if (!uid) return ''; const m = (S.members || []).find(x => x.user_id === uid); return m && m.name ? m.name : uid === S.userId ? 'jij' : ''; };
+const stockById = id => stockEvents().find(e => e.id === id);
+const kbA = (slug, txt) => `<a href="../?article=${slug}">${txt}</a>`;
+// Vandaag nog open in de ronde (alleen op een loopdag)
+function todayNeed(T){
+  if (!db.settings.walkDays.includes(dow(T)) || isAbsent(T)) return { n: 0, eggs: 0 };
+  const open = plan(T).shown.filter(x => !x.today);
+  return { n: open.length, eggs: sum(open, x => x.exp || 0) };
+}
+// Reden en notitie bij eraf/erbij staan samen in note: "Reden · notitie" (geen nieuwe kolom; oude regels: alleen de reden)
+const ADJ_OUT = ['Gebroken', 'Eigen gebruik', 'Weggegeven', 'Anders'], ADJ_IN = ['Gevonden', 'Teruggebracht', 'Anders'];
+const ADJ_KNOWN = [...new Set([...ADJ_OUT, ...ADJ_IN, 'Kapot', 'Te weinig geleverd'])];
+function splitNote(note){
+  const n = note || '', r = ADJ_KNOWN.find(x => n === x || n.startsWith(x + ' · '));
+  return r ? { reason: r, text: n.slice(r.length + 3) } : { reason: '', text: n };
+}
+const joinNote = (reason, text) => [reason, (text || '').trim()].filter(Boolean).join(' · ');
+// Wat er van een levering te zeggen is (naam in de lijst)
+function delTitle(e){
+  const s = delState(e);
+  return s === 'ordered' ? 'besteld' : s === 'missed' ? 'niet gekomen' : 'binnen';
+}
+function delSub(e){
+  const s = delState(e), by = whoName(e.by);
+  const x = s === 'received' ? `${e.delivered}${e.broken ? `, ${Math.min(e.broken, e.delivered)} kapot` : ''}` : `${e.ordered} besteld`;
+  return x + (by ? ` · ${esc(by)}` : '');
+}
+
+// Kaarten bovenaan Planning: melding na de update, oude open bestellingen, "is hij binnen?" en dubbel
+function stockCards(st, T){
   let h = '';
-  // voorraad
-  if (!st) {
-    h += sec('Voorraad', grp(`<div class="cell"><span class="ico" style="background:var(--tint)">${I('box')}</span><span class="tx"><span class="tt">Nog geen voorraad</span><span class="st">Voeg je eerste levering toe; daarna houdt de app bij wat er over is.</span></span></div>
-      <button class="cell tint" data-act="stocknew" data-kind="delivery"><span class="tx"><span class="tt">Levering toevoegen</span></span>${chev()}</button>`));
-  } else {
-    const left = st.batches.filter(b => b.left > 0), oldest = left[0];
-    const due = stockEvents().filter(e => e.kind === 'delivery' && e.delivered == null && !isEmptyDelivery(e) && e.date <= sp.T).sort((a, b) => a.date < b.date ? -1 : 1)[0];
-    const onWay = incoming(sp.T).filter(e => !due || e.id !== due.id), late = overdueDeliveries(sp.T).filter(e => !due || e.id !== due.id);
-    const days = d => { const n = daysBetween(sp.T, d); return n === 0 ? 'vandaag' : n === 1 ? 'morgen' : `over ${n} dagen`; };
-    const wayRow = e => `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="ico" style="background:var(--blue)">${I('cal')}</span><span class="tx"><span class="tt">Onderweg: levering ${esc(fmtShort(e.date))}</span><span class="st">${e.delivered != null ? `${e.delivered} geleverd${e.broken ? `, ${e.broken} kapot` : ''} (vooruit ingevuld)` : `${e.ordered} besteld`} · ${days(e.date)}</span></span><span class="tr num">${incomingQty(e)}</span>${chev()}</button>`;
-    const lateRow = e => `<button class="cell" data-act="stockreceive" data-id="${esc(e.id)}"><span class="ico" style="background:var(--red)">${I('warn')}</span><span class="tx"><span class="tt">Levering ${esc(fmtShort(e.date))} nog niet ontvangen</span><span class="st">${e.ordered} besteld · vul in wat er kwam, of verwijder hem</span></span>${chev()}</button>`;
-    h += sec('Voorraad', grp(`<div class="hero"><div class="lbl">Op voorraad</div><div class="big ${st.stock < 0 ? 'red' : ''}"><b class="num">${st.stock}</b><span>eieren</span></div>
-      <div class="meta">${(st.days.length && st.days[st.days.length - 1].date === sp.T && st.days[st.days.length - 1].sold) ? `Vandaag al ${st.days[st.days.length - 1].sold} verkocht; dat is er al af. ` : ''}${oldest ? `Eerst verkopen: <b style="color:var(--label)">${oldest.left}</b> van ${esc(fmtShort(oldest.date))} (${daysBetween(oldest.date, sp.T)} ${daysBetween(oldest.date, sp.T) === 1 ? 'dag' : 'dagen'} oud)` : st.stock < 0 ? 'Meer verkocht dan er was: voeg een levering of telling toe.' : 'Alles verkocht.'}</div></div>`
-      + (left.length > 1 ? left.map((b, i) => `<div class="cell"><span class="tx"><span class="tt">${esc(fmtShort(b.date))}${b.extra ? ' · telling' : ''}</span><span class="st">${daysBetween(b.date, sp.T)} dagen oud${i === 0 ? ' · eerst verkopen' : ''}</span></span><span class="tr num">${b.left} van ${b.net}</span></div>`).join('') : '')
-      + late.map(lateRow).join('') + onWay.map(wayRow).join('')
-      + (due ? `<button class="cell tint" data-act="stockreceive" data-id="${esc(due.id)}"><span class="ico" style="background:var(--green)">${I('down')}</span><span class="tx"><span class="tt">Levering van ${esc(fmtShort(due.date))} ontvangen</span><span class="st">${due.ordered || 0} besteld · vul in wat er kwam en wat kapot is</span></span>${chev()}</button>`
-             : `<button class="cell" data-act="stocknew" data-kind="delivery"><span class="ico" style="background:var(--green)">${I('down')}</span><span class="tx"><span class="tt">Levering toevoegen</span></span>${chev()}</button>`)
-      + `<button class="cell" data-act="stocknew" data-kind="count"><span class="ico" style="background:var(--gray)">${I('check')}</span><span class="tx"><span class="tt">Voorraad tellen</span><span class="st">Zet de voorraad op wat er echt ligt</span></span>${chev()}</button>`
-      + `<button class="cell" data-act="stocknew" data-kind="adjust"><span class="ico" style="background:var(--orange)">${I('plus')}</span><span class="tx"><span class="tt">Voorraad corrigeren</span><span class="st">Eieren erbij of eraf, bijvoorbeeld kapot of eigen gebruik</span></span>${chev()}</button>`),
-      `Sinds ${esc(fmtShort(st.start))}: ${st.sold} verkocht${st.broken ? ` · ${st.broken} kapot geleverd` : ''}${st.adjOut ? ` · ${st.adjOut} eraf gecorrigeerd` : ''}${st.adjIn ? ` · ${st.adjIn} erbij gecorrigeerd` : ''}${st.loss ? ` · ${st.loss} minder geteld` : ''}${st.found ? ` · ${st.found} meer geteld` : ''}. Elke verkoop gaat meteen van de voorraad af.`);
+  const n = ui.stock330;
+  if (n && n.done && !n.seen && n.was === n.now) h += `<div class="banner blue mb">${I('info')}<div><b>De voorraad rekent nu met tijden.</b> Was ${mn(n.was)}, nu ${mn(n.now)}: geen verschil. ${kbA('eggs-voorraad', 'Lees meer')}</div><button class="nb" data-act="stocknoteok" aria-label="Sluit">${I('x')}</button></div>`;
+  const from = stockFrom(), stock = stockEvents();
+  const card = (e, head, txt) => `<div class="grp mb qcard"><div class="cell stack"><span class="tx"><span class="tt"><b>${head}</b></span><span class="st">${txt}</span></span>
+    <button class="btn green" data-act="delin" data-id="${esc(e.id)}">${I('check')}Binnen</button>
+    <div class="row2"><button class="btn gray" data-act="delother" data-id="${esc(e.id)}">Ander aantal</button><button class="btn gray red" data-act="delmissed" data-id="${esc(e.id)}">Niet gekomen</button></div></div></div>`;
+  // bestellingen van vóór de update (leverdag < stock_from) tellen niet stil mee: één vraag per bestelling
+  const old = stock.filter(e => e.kind === 'delivery' && delState(e) === 'ordered' && e.date < from && e.date <= T).sort((a, b) => a.date < b.date ? -1 : 1);
+  for (const e of old.slice(0, 3)) {
+    const after = stockWith(stock.map(x => x.id === e.id ? { ...x, delivered: x.ordered, broken: 0 } : x), T), cur = st ? st.stock : 0, nw = after ? after.stock : cur;
+    h += card(e, `De bestelling van ${esc(fmtShort(e.date))} staat nog open. Is hij gekomen?`,
+      `${e.ordered} besteld. ${nw === cur ? `Er is daarna geteld, dus je antwoord verandert Voorraad nu (${cur}) niet.` : `Binnen: Voorraad nu wordt ${cur} → ${nw}.`}`);
   }
-  // dezelfde dag twee keer een levering die nog niet binnen is: waarschijnlijk dubbel ingevoerd
-  { const open = stockEvents().filter(e => e.kind === 'delivery' && !isEmptyDelivery(e) && (e.delivered == null || e.date > sp.T)), seen = {};
-    for (const e of open) (seen[e.date] ||= []).push(e);
-    for (const [d, list] of Object.entries(seen)) if (list.length > 1)
-      h += `<div class="banner red mt12">${I('warn')}<div><b>Dubbel ingevoerd?</b> ${list.length} leveringen op ${esc(fmtLong(d))} (${list.map(incomingQty).join(' + ')}). Ze tellen allebei mee. Tik er bij Voorraad één aan en kies Verwijder.</div></div>`; }
-  // besteladvies voor de eerstvolgende besteldag
-  const pctTxt = sp.pct == null ? '' : `${Math.round(sp.pct * 100)}%`;
-  if (sp.atDelivery < 0) h += `<div class="banner red mt12">${I('warn')}<div><b>Tekort vóór de levering:</b> naar verwachting ${-sp.atDelivery} eieren te weinig tot ${esc(fmtShort(sp.delivery))}.</div></div>`;
-  let band;
-  if (sp.advice === 0 && sp.pct != null && sp.pct > sp.m) band = `Genoeg voorraad: niets bestellen. Bij de levering daarna is er naar verwachting ${sp.leftover} over (${sp.pct > 1 ? `genoeg voor ±${Math.round(sp.pct)} ${Math.round(sp.pct) === 1 ? 'week' : 'weken'}` : pctTxt}).`;
-  else if (sp.period.total === 0) band = 'Nog geen verwachte verkoop in die periode (geen afspraken of loopdagen).';
-  else band = `Daarmee is er bij de levering daarna ±${sp.leftover} over (${pctTxt}; marge ${mPct}%).`;
-  const lbl = sp.overdue && !sp.existing ? `Levering ${esc(fmtLong(sp.delivery))}: nog niet vastgelegd` : sp.orderDate === sp.T ? 'Vandaag bestellen' : `Bestellen op ${esc(fmtLong(sp.orderDate))}`;
-  const meta = sp.overdue && !sp.existing
-    ? `De besteldag was ${esc(fmtLong(sp.orderDate))}. Leg vast hoeveel je besteld hebt; dan rekent de app daarmee verder en gaat het advies naar de levering erna.`
-    : `Voor de levering van ${esc(fmtLong(sp.delivery))}. ${band}`;
-  h += `<section class="sec"><h2 class="sec-h">Bestellen</h2><div class="grp"><div class="hero order"><div class="lbl">${lbl}</div>
-      <div class="big"><b class="num">${sp.advice}</b><span>eieren${sp.overdue && !sp.existing ? ' (advies)' : ''}</span></div>
-      <div class="meta">${meta}</div></div>
-    <button class="cell" data-act="togglesupply" aria-expanded="${!!ui.showSupply}"><span class="tx"><span class="tt" style="color:var(--tint)">Hoe berekend</span></span><span style="display:inline-flex;transform:rotate(${ui.showSupply ? 90 : 0}deg);transition:transform .2s">${I('chevR', 'chev')}</span></button>`;
-  if (ui.showSupply) {
-    const line = (t, n, st2) => `<div class="cell"><span class="tx"><span class="tt">${t}</span>${st2 ? `<span class="st">${st2}</span>` : ''}</span><span class="tr num">${n}</span></div>`;
-    const own = sp.period.rows.filter(x => x.own).length;
-    h += line('Op voorraad nu', sp.stock)
-      + (sp.pending ? line('+ Besteld, nog onderweg', sp.pending) : '')
-      + line(`− Verwachte verkoop tot de levering`, sp.before.total, `${esc(fmtShort(sp.T))} t/m ${esc(fmtShort(addDays(sp.delivery, -1)))}`)
-      + line('= Voorraad bij de levering', sp.atDelivery)
-      + line('Verwachte verkoop in de periode', sp.period.total, `${esc(fmtShort(sp.delivery))} t/m ${esc(fmtShort(addDays(sp.nextDel, -1)))} · ${plural(sp.period.rows.length, 'bezoek', 'bezoeken')}, ${sp.period.agreed} afgesproken`)
-      + line(`+ Marge ${mPct}%`, sp.target - sp.period.total)
-      + line(`Advies${rnd > 1 ? `, afgerond op ${rnd}` : ''}`, sp.advice)
-      + `<div class="cell"><span class="tx"><span class="st">Per klant tellen mee: frequentie en afgesproken volgende keer, het afgesproken aantal, voorkeursdagen, loopdagen en afwezigheid van de bezorger. En hoe vaak de klant echt thuis was en het afgesproken aantal nam (${own} ${own === 1 ? 'klant' : 'klanten'} met eigen historie; de rest met het teamgemiddelde van ${Math.round(sp.period.teamRatio * 100)}%). Nieuwe adressen zonder afspraak tellen niet mee.</span></span></div>`;
-    if (sp.period.rows.length) h += sp.period.rows.slice().sort((x, y) => x.date < y.date ? -1 : 1).map(x => `<div class="cell"><span class="tx"><span class="tt">${esc(label(x.a))}</span><span class="st">${esc(fmtShort(x.date))} · ${x.eggs} afgesproken${x.f !== 1 ? ` × ${Math.round(x.f * 100)}%${x.own ? '' : ' (team)'}` : ''}</span></span><span class="tr num">${Math.round(x.exp)}</span></div>`).join('');
+  if (old.length > 3) h += `<p class="sec-f mb">Nog ${old.length - 3} oude bestellingen open. Ze staan in de geschiedenis.</p>`;
+  // bestellingen die al meetellen: vanaf de leverdag tot iemand kiest
+  for (const id of st ? st.openList : []) {
+    const e = stockById(id); if (!e) continue;
+    h += card(e, `Levering van ${esc(fmtShort(e.date))}: is hij binnen?`, `${e.ordered} besteld. Hij telt al mee in de voorraad, maar is nog niet bevestigd.`);
   }
-  if (sp.existing) h += `<button class="cell" data-act="stockedit" data-id="${esc(sp.existing.id)}"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Besteld voor ${esc(fmtShort(sp.delivery))}: ${sp.existing.ordered ?? 0}</span>${sp.existing.ordered != null && sp.existing.ordered !== sp.advice ? `<span class="st">Advies is nu ${sp.advice}</span>` : ''}</span>${chev()}</button>`;
-  else if (sp.overdue) h += `<button class="cell tint" data-act="stockorder"><span class="ico" style="background:var(--tint)">${I('box')}</span><span class="tx"><span class="tt">Leg vast wat je besteld hebt</span><span class="st">Voor ${esc(fmtShort(sp.delivery))} · vul het echte aantal in</span></span>${chev()}</button>`;
-  else h += `<button class="cell tint" data-act="stockorder"><span class="ico" style="background:var(--tint)">${I('box')}</span><span class="tx"><span class="tt">Leg bestelling vast: ${sp.advice}</span><span class="st">Je kunt het aantal nog aanpassen</span></span>${chev()}</button>`;
-  h += '</div></section>';
-  if (feat('boxes')) h += boxSection(sp);
-  if (feat('wafels')) h += wafelSection(sp);
-  // leveringen, bestellingen en tellingen
-  const eggEvs = stockEvents().filter(e => !isBoxEv(e) && !isWafelEv(e) && !isEmptyDelivery(e));
-  const evs = eggEvs.slice().sort((a, b) => a.date > b.date ? -1 : a.date < b.date ? 1 : 0).slice(0, ui.showAllStock ? 999 : 6);
-  if (evs.length) {
-    const diffs = (stockAt(sp.T) || { diffs: {} }).diffs;
-    h += sec('Leveringen, tellingen en correcties', grp(evs.map(e => {
-      let t, st2;
-      if (e.kind === 'count') { const d = diffs[e.id]; t = `Telling ${e.moment === 'start' ? 'vóór' : 'na'} de ronde: ${e.counted ?? '–'}`; st2 = d ? (d.diff === 0 ? 'klopte' : `${d.diff > 0 ? '+' : ''}${d.diff} t.o.v. berekend`) : ''; }
-      else if (e.kind === 'adjust') { t = `Correctie: ${e.qty > 0 ? '+' : e.qty < 0 ? '−' : ''}${Math.abs(e.qty ?? 0)}`; st2 = e.qty > 0 ? 'erbij' : 'eraf'; }
-      else if (e.delivered == null) { t = `Besteld: ${e.ordered ?? 0}`; st2 = 'nog onderweg'; }
-      else { t = `Geleverd: ${e.delivered}`; st2 = `${e.broken ? `${e.broken} kapot · netto ${Math.max(0, e.delivered - e.broken)}` : 'niets kapot'}${e.ordered != null && e.ordered !== e.delivered ? ` · besteld ${e.ordered}` : ''}`; }
-      return `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="tx"><span class="tt">${esc(fmtShort(e.date))} · ${t}</span>${st2 ? `<span class="st">${st2}${e.note ? ' · ' + esc(e.note) : ''}</span>` : ''}</span>${chev()}</button>`;
-    }).join('') + (eggEvs.length > 6 && !ui.showAllStock ? '<button class="cell tint center" data-act="showallstock">Toon alles</button>' : '')),
-      'Tik op een regel om hem te wijzigen of te verwijderen, ook achteraf. De voorraad wordt dan opnieuw berekend.');
-  }
-  // verloop per dag: begin, erbij, verkocht, correcties en tellingen, eind
-  if (st && st.days.length) {
-    const sg = n => n > 0 ? `+${n}` : `−${-n}`;
-    h += `<section class="sec"><button class="sec-h tog ${ui.showLedger ? 'open' : ''}" data-act="toggleledger" aria-expanded="${!!ui.showLedger}">Voorraad per dag${I('chevR', 'sm')}</button>`;
-    if (ui.showLedger) h += grp(st.days.slice(-21).reverse().map(d => {
-      const parts = [d.inn ? `${sg(d.inn)} geleverd` : '', d.sold ? `−${d.sold} verkocht` : '', d.adj ? `${sg(d.adj)} correctie` : '', d.counted ? `${sg(d.counted)} telling` : ''].filter(Boolean);
-      return `<div class="cell"><span class="tx"><span class="tt">${esc(fmtShort(d.date))}</span><span class="st">${d.begin} begin${parts.length ? ' · ' + parts.join(' · ') : ''}</span></span><span class="tr num ${d.end < 0 ? 'red' : ''}">${d.end}</span></div>`;
-    }).join(''));
-    h += '</section>';
-  }
-  // marge per leverperiode
-  const hist = periodHistory();
-  if (hist.length) {
-    h += sec(`Marge per levering (doel ${mPct}%)`, grp(hist.map(p => {
-      let badge;
-      if (!p.next) badge = '<span class="badge gray">loopt nog</span>';
-      else if (p.left < 0) badge = '<span class="badge red">tekort</span>';
-      else if (p.first && p.pct > sp.m) badge = '<span class="badge gray">eerste levering</span>';
-      else if (p.pct > sp.m) badge = '<span class="badge red">te veel over</span>';
-      else badge = '<span class="badge green">binnen marge</span>';
-      const bx = feat('boxes') ? boxesIssued(p.from, p.to) : { s: 0, t: 0 };
-      return `<div class="cell"><span class="tx"><span class="tt">${esc(fmtShort(p.from))} – ${esc(fmtShort(p.to))}</span><span class="st">${p.net} netto · ${p.sold} verkocht${p.next ? ` · ${p.left} over (${p.pct == null ? '–' : Math.round(p.pct * 100) + '%'})` : ''} ${badge}</span>${bx.s || bx.t ? `<span class="st">Doosjes: ${boxTxt(bx)}</span>` : ''}</span></div>`;
-    }).join('')), 'Over = wat er nog lag toen de volgende levering kwam, als % van wat er in die periode verkocht is.');
+  // twee leveringen of bestellingen op één datum
+  for (const D of st ? st.dups : stockDups(stockEvents(), T)) {
+    const list = stock.filter(e => liveDel(e) && e.date === D), fut = D > T;
+    const parts = list.map(e => `${delNet(e)}${whoName(e.by) ? ` (${esc(whoName(e.by))})` : ''}`);
+    h += `<div class="banner yellow mb">${I('warn')}<div><b>Twee ${fut ? 'bestellingen voor' : 'leveringen op'} ${esc(fmtShort(D))}</b> ${parts.join(' en ')}. Eén te veel?${fut ? ' Het advies telt ze allebei mee.' : ''}
+      <div class="row2 mt8"><button class="btn gray" data-act="dupopen" data-d="${D}">Open</button><button class="btn gray" data-act="dupok" data-d="${D}">Klopt, dit zijn er twee</button></div></div></div>`;
   }
   return h;
+}
+
+function supplySection(){
+  const sp = supplyPlan(), st = sp.st, T = sp.T, mPct = Math.round(sp.m * 100), rnd = db.settings.orderRound || 1;
+  let h = stockCards(st, T);
+  const need = todayNeed(T), now = new Date();
+  const actions = `<button class="cell" data-act="stocknew" data-kind="count"><span class="ico" style="background:var(--gray)">${I('check')}</span><span class="tx"><span class="tt">Tellen</span><span class="st">Zet de voorraad op wat er echt ligt</span></span>${chev()}</button>
+    <button class="cell" data-act="stocknew" data-kind="adjust"><span class="ico" style="background:var(--orange)">${I('plus')}</span><span class="tx"><span class="tt">Eraf / erbij</span><span class="st">Bijvoorbeeld gebroken of eigen gebruik</span></span>${chev()}</button>
+    <button class="cell" data-act="stocknew" data-kind="delivery"><span class="ico" style="background:var(--green)">${I('down')}</span><span class="tx"><span class="tt">Levering of bestelling toevoegen</span></span>${chev()}</button>`;
+  const wayRow = e => { const n = daysBetween(T, e.date);
+    return `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="ico" style="background:var(--blue)">${I('cal')}</span><span class="tx"><span class="tt">Onderweg ${esc(fmtShort(e.date))} · ${e.delivered != null ? 'vooruit ingevuld' : 'besteld'}</span><span class="st">${n === 1 ? 'morgen' : `over ${n} dagen`}${whoName(e.by) ? ` · ${esc(whoName(e.by))}` : ''}</span></span><span class="tr num">${delNet(e)}</span>${chev()}</button>`; };
+  if (!st) {
+    h += sec('Voorraad', grp(`<div class="cell"><span class="ico" style="background:var(--tint)">${I('box')}</span><span class="tx"><span class="tt">Nog geen voorraad</span><span class="st">Voer je eerste levering in, of tel wat er ligt. Daarna houdt de app bij wat er over is.</span></span></div>`
+      + sp.wayList.map(wayRow).join('') + actions));
+  } else {
+    const open = st.openList.map(stockById).filter(Boolean);
+    const after = st.stock - need.eggs;
+    const meta = [open.length ? `<span class="badge orange">nog niet bevestigd</span> met de levering van ${open.map(e => `${esc(fmtShort(e.date))} (${e.ordered})`).join(' en ')}.` : '',
+      st.stock < 0 ? 'Meer verkocht dan er was: tel de voorraad of voer een levering in.' : '',
+      need.n ? `Vandaag nog ${need.eggs} nodig. ${after < 0 ? `<b style="color:var(--red)">Te weinig: ${-after} tekort.</b>` : `Na de ronde ±${after} over.`}` : ''].filter(Boolean).join('<br>');
+    h += sec('Voorraad', grp(`<div class="hero"><div class="lbl">Voorraad nu · ${esc(fmtShort(T))}, ${pad(now.getHours())}:${pad(now.getMinutes())}</div><div class="big ${st.stock < 0 ? 'red' : ''}"><b class="num">${mn(st.stock)}</b><span>eieren</span></div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>
+      <button class="cell" data-act="stockwhy"><span class="tx"><span class="tt" style="color:var(--tint)">Waarom ${mn(st.stock)}?</span></span>${chev()}</button>`
+      + sp.wayList.map(wayRow).join('') + actions));
+  }
+  // bestellen
+  const raw = Math.round(Math.max(0, sp.target - sp.atDel)), noExp = sp.period.total === 0, otherOrder = sp.wayList.filter(e => e.date < sp.delivery);
+  if (sp.atDel < 0) h += `<div class="banner red mt12">${I('warn')}<div><b>Tekort vóór de levering:</b> naar verwachting ${-sp.atDel} eieren te weinig tot ${esc(fmtShort(sp.delivery))}.</div></div>`;
+  const lbl = sp.overdue ? `Levering ${esc(fmtShort(sp.delivery))}: nog niet vastgelegd` : sp.orderDate === T ? 'Vandaag bestellen' : `${esc(cap(fmtShort(sp.orderDate)))} bestellen`;
+  const meta = sp.overdue ? `De besteldag was ${esc(fmtLong(sp.orderDate))}. Leg vast hoeveel je besteld hebt; dan rekent de app daarmee verder.`
+    : `Voor de levering van ${esc(fmtLong(sp.delivery))}.${otherOrder.length ? ` ${esc(cap(fmtShort(otherOrder[otherOrder.length - 1].date)))} is al besteld.` : ''}${noExp ? ' Nog geen verwachte verkoop in die week (geen afspraken of loopdagen).' : sp.advice === 0 ? ` Genoeg voorraad: niets bestellen. Bij de levering daarna is er ±${sp.leftover} over.` : ''}`;
+  h += `<section class="sec"><h2 class="sec-h">Bestellen</h2><div class="grp"><div class="hero order"><div class="lbl">${lbl}</div>
+      <div class="big"><b class="num">${sp.advice}</b><span>eieren${sp.overdue ? ' (advies)' : ''}</span></div><div class="meta">${meta}</div></div>
+    <button class="cell" data-act="togglesupply" aria-expanded="${!!ui.showSupply}"><span class="tx"><span class="tt" style="color:var(--tint)">Zo rekenen we</span></span><span style="display:inline-flex;transform:rotate(${ui.showSupply ? 90 : 0}deg);transition:transform .2s">${I('chevR', 'chev')}</span></button>`;
+  if (ui.showSupply) {
+    const line = (t, n, st2, b) => `<div class="cell"><span class="tx"><span class="tt">${b ? `<b>${t}</b>` : t}</span>${st2 ? `<span class="st">${st2}</span>` : ''}</span><span class="tr num">${b ? `<b style="color:var(--label)">${n}</b>` : n}</span></div>`;
+    const days = r => { const m = new Map(); for (const x of r) m.set(x.date, (m.get(x.date) || 0) + x.exp); return [...m].sort().map(([d, n]) => `${fmtShort(d)} ${Math.round(n)}`).join(' · '); };
+    h += line('Verwachte verkoop', sp.period.total, `${esc(fmtShort(sp.delivery))} t/m ${esc(fmtShort(addDays(sp.nextDel, -1)))} · ${plural(sp.period.rows.length, 'bezoek', 'bezoeken')}`)
+      + line(`+ Marge ${mPct}%`, sp.target - sp.period.total, 'extra, voor de zekerheid')
+      + (sp.atDel >= 0 ? line('− Voorraad bij de levering', sp.atDel, `wat er ${esc(fmtShort(sp.delivery))} nog ligt`) : line('+ Tekort bij de levering', -sp.atDel, `wat er ${esc(fmtShort(sp.delivery))} tekortkomt`))
+      + line('= Advies', sp.advice, raw !== sp.advice ? `${raw}, naar boven op ${rnd}` : '', true)
+      + `<div class="cell"><span class="tx"><span class="tt"><b>Voorraad bij de levering</b></span></span></div>`
+      + line('Voorraad nu', sp.stock)
+      + (sp.onWay ? line('+ Onderweg', sp.onWay, sp.onWayList.map(e => `${esc(fmtShort(e.date))}, ${delTitle(e)}`).join(' · ')) : '')
+      + line('− Verwachte verkoop', sp.before.total, esc(days(sp.before.rows)) || 'geen ronde tot de levering')
+      + line('= Bij de levering', mn(sp.atDel), sp.atDel < 0 ? 'tekort' : '', true)
+      + `<div class="cell"><span class="tx"><span class="st">Per klant tellen mee: frequentie en afgesproken volgende keer, het afgesproken aantal, voorkeursdagen, loopdagen en afwezigheid. En hoe vaak de klant echt thuis was en het afgesproken aantal nam (anders het teamgemiddelde van ${Math.round(sp.period.teamRatio * 100)}%). Nieuwe adressen zonder afspraak tellen niet mee. ${kbA('eggs-besteladvies', 'Hoe werkt het advies?')}</span></span></div>`;
+  }
+  h += `<button class="cell tint" data-act="stockorder"><span class="ico" style="background:var(--tint)">${I('box')}</span><span class="tx"><span class="tt">Ik heb besteld…</span><span class="st">Voor ${esc(fmtShort(sp.delivery))} · pas het aantal aan als het anders is</span></span>${chev()}</button></div></section>`;
+  if (feat('boxes')) h += boxSection(sp);
+  if (feat('wafels')) h += wafelSection(sp);
+  h += historySection(st, T);
+  return h;
+}
+
+// Geschiedenis: per dag (nieuwste boven) wat erbij kwam, eraf ging en geteld is, met de stand. Verkoop per dag samen.
+const HIST_F = [['all', 'Alles'], ['delivery', 'Leveringen'], ['count', 'Tellingen'], ['adjust', 'Eraf/erbij'], ['sale', 'Verkoop']];
+function histRow(c, st, T){
+  const tr = (n, cls) => `<span class="tr num ${cls || ''}">${n}</span>`;
+  if (c.type === 'sale') {
+    const n = c.ids.length, ts = c.ms.filter(x => x < Infinity).sort((a, b) => a - b);
+    const span = ts.length ? `${hm(ts[0])}${ts.length > 1 ? `–${hm(ts[ts.length - 1])}` : ''}` : '';
+    return `<div class="cell"><span class="tx"><span class="tt">Verkocht</span><span class="st">${plural(n, 'adres', 'adressen')}${span ? ` · ${span}` : ''}${c.date === T ? ' (tot nu)' : ''}</span></span>${tr(`−${c.sold}`)}</div>`;
+  }
+  const e = stockById(c.id); if (!e) return '';
+  const by = whoName(e.by), btn = (tt, stx, right) => `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="tx"><span class="tt">${tt}</span>${stx ? `<span class="st">${stx}</span>` : ''}</span>${right}${chev()}</button>`;
+  if (c.type === 'delivery') {
+    const s = delState(e);
+    if (s === 'ordered') return btn('Levering · nog niet bevestigd', `${e.ordered} besteld${by ? ` · ${esc(by)}` : ''}`, tr(`+${delNet(e)}`, 'orange'));
+    if (s === 'missed') return btn('Levering niet gekomen', `${e.ordered} besteld${by ? ` · ${esc(by)}` : ''}`, tr('0'));
+    return btn(`Levering binnen${c.slot === 2 ? ' na de telling' : ''}`, delSub(e), tr(`+${delNet(e)}`));
+  }
+  if (c.type === 'count') {
+    const d = st.diffs[e.id], when = validAt(e) ? hm(e.at) : e.moment === 'start' ? 'vóór de ronde' : 'eind van de dag';
+    return btn(`Telling: ${e.counted}`, `${when}${by ? ` · ${esc(by)}` : ''} · app zei ${mn(d.before)} · verschil ${sgn(d.diff)}${e.note ? ` · ${esc(e.note)}` : ''}`, tr(`= ${e.counted}`));
+  }
+  const n = splitNote(e.note), when = validAt(e) ? hm(e.at) : '';
+  return btn(`${e.qty < 0 ? 'Eraf' : 'Erbij'}${n.reason ? ` · ${esc(n.reason)}` : ''}`, [when, esc(by), esc(n.text)].filter(Boolean).join(' · '), tr(sgn(e.qty)));
+}
+function historySection(st, T){
+  const f = ui.histF || 'all', stock = stockEvents();
+  let rows = [];
+  // toekomst: bestellingen en vooruit ingevulde leveringen
+  const fut = stock.filter(e => liveDel(e) && e.date > T).sort((a, b) => a.date < b.date ? 1 : -1);
+  if (f === 'all' || f === 'delivery') for (const e of fut) rows.push({ date: e.date, head: esc(fmtShort(e.date)), html: `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="tx"><span class="tt">Levering · ${delTitle(e)}</span><span class="st">${delSub(e)}</span></span><span class="tr num">${delNet(e)}</span>${chev()}</button>` });
+  const days = st ? st.days.slice().reverse() : [];
+  let shownDays = 0;
+  for (const d of days) {
+    if (!ui.histAll && shownDays >= 7) break;
+    const cs = st.chain.filter(c => c.date === d.date).reverse(), items = [];
+    let sale = null;
+    for (const c of cs) {
+      if (c.type === 'sale') { if (!sale) { sale = { type: 'sale', date: d.date, ids: [], ms: [], sold: 0 }; items.push(sale); } sale.ids.push(c.id); sale.ms.push(c.ms); const v = db.visits.find(x => x.id === c.id); sale.sold += v ? v.eggs : 0; continue; }
+      items.push(c);
+    }
+    const keep = items.filter(c => f === 'all' || c.type === f);
+    if (!keep.length) continue;
+    shownDays++;
+    const head = d.date === T ? `Vandaag · ${esc(fmtShort(T))} · nu ${mn(st.stock)}` : `${esc(fmtShort(d.date))} · eind ${mn(d.end)}`;
+    for (const c of keep) rows.push({ date: d.date, head, html: histRow(c, st, T) });
+  }
+  // oude bestellingen die (nog) niet meetellen
+  if (f === 'all' || f === 'delivery') for (const e of stock.filter(e => e.kind === 'delivery' && delState(e) === 'ordered' && e.date < stockFrom()).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, ui.histAll ? 99 : 3))
+    rows.push({ date: e.date, head: `${esc(fmtShort(e.date))} · telt niet mee`, html: `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="tx"><span class="tt">Bestelling van vóór de update</span><span class="st">${e.ordered} besteld · nog open</span></span>${chev()}</button>` });
+  let h = `<section class="sec" id="hist"><h2 class="sec-h">Geschiedenis</h2><div class="chips mb">${HIST_F.map(([k, l]) => chip(l, 'histf', `data-f="${k}"`, f === k)).join('')}</div>`;
+  if (!rows.length) return h + grp('<div class="cell"><span class="st">Nog niets.</span></div>') + '</section>';
+  let last = null, g = '';
+  for (const r of rows) { if (r.head !== last) { if (g) h += grp(g) ; h += `<div class="hist-h">${r.head}</div>`; g = ''; last = r.head; } g += r.html; }
+  h += grp(g);
+  if (!ui.histAll && st && st.days.length > 7) h += `<button class="btn gray mt12" data-act="histall">Alles bekijken</button>`;
+  return h + '<p class="sec-f">Tik op een regel om hem te wijzigen of te verwijderen. Tellingen zonder tijd (van vóór v3.30 of Gisteravond) staan aan het begin of eind van de dag.</p></section>';
 }
 
 function boxSection(sp){
@@ -1765,20 +1955,13 @@ function wafelSection(sp){
   return h;
 }
 
-// Telling vóór de ronde op de dag van de levering die niet (meer) klopt, bijv. omdat de levering of het aantal kapot
-// achteraf is aangepast. Alleen deze: tussen levering en telling gebeurde niets, dus het verschil komt van de wijziging.
-// Een latere telling kan een echt verschil laten zien; die laten we staan.
-function countAfterDelivery(del){
-  const c = stockEvents().find(x => x.kind === 'count' && x.counted != null && x.date === del.date && x.moment === 'start');
-  if (!c) return null;
-  const d = (stockAt(c.date) || { diffs: {} }).diffs[c.id];
-  return d && d.diff ? { c, d } : null;
-}
+// Doosjes en stroopwafels: velden slaan meteen op (ongewijzigd)
 function sheetStock(){
   const e = stockEvents().find(x => x.id === ui.stockId);
   if (!e) { ui.sheet = null; return ''; }
-  const isCount = e.kind === 'count', isBox = isBoxEv(e), isWaf = isWafelEv(e);
-  const title = isWaf ? (e.kind === 'wafelin' ? 'Pakjes ontvangen' : 'Pakjes tellen') : isBox ? { boxes: 'Doosjes gekocht', boxreturn: 'Doosjes terug', boxcount: 'Doosjes tellen' }[e.kind] : isCount ? 'Telling' : e.kind === 'adjust' ? 'Correctie' : e.delivered == null ? 'Bestelling' : 'Levering';
+  const isBox = isBoxEv(e), isWaf = isWafelEv(e);
+  if (!isBox && !isWaf) { ui.sheet = null; return ''; } // eieren: zie sheetDel, sheetCount en sheetAdj
+  const title = isWaf ? (e.kind === 'wafelin' ? 'Pakjes ontvangen' : 'Pakjes tellen') : { boxes: 'Doosjes gekocht', boxreturn: 'Doosjes terug', boxcount: 'Doosjes tellen' }[e.kind];
   const num = (f, v, ph) => `<input type="number" inputmode="numeric" min="0" data-field="${f}" value="${v ?? ''}" placeholder="${ph}">`;
   let h = `<div class="sheet-h"><span></span><div class="nav-t">${title}</div><div class="nav-r"><button class="nb bold" data-act="closesheet">Gereed</button></div></div><div class="sheet-c">`;
   h += sec('', grp(`<label class="cell field"><span class="fl">Datum</span><input type="date" data-field="st_date" value="${esc(e.date)}"></label>`));
@@ -1791,86 +1974,367 @@ function sheetStock(){
     h += sec(e.kind === 'boxcount' ? 'Lege doosjes geteld' : 'Aantal doosjes', grp(`<label class="cell field"><span class="fl">Van 6</span>${num('st_box6', e.box6, '0')}</label>
       <label class="cell field"><span class="fl">Van 10</span>${num('st_box10', e.box10, '0')}</label>`),
       e.kind === 'boxcount' ? (d && !d.first ? `Berekend was ${d.s}× 6 en ${d.t}× 10.` : d && d.first ? 'Beginstand: vanaf hier rekent de app mee. Tel na de ronde.' : 'Tel de lege doosjes die je hebt, na de ronde.') : e.kind === 'boxreturn' ? 'Alles wat je vandaag terugkreeg, in één keer.' : 'Komen erbij als lege doosjes.');
-  } else if (isCount) {
-    const d = (stockAt(e.date) || { diffs: {} }).diffs[e.id], start = e.moment === 'start';
-    // berekend vóór en na de verkoop van die dag (zonder deze telling)
-    const pre = d ? (start ? d.have : d.have + d.sold) : null, post = d ? (start ? d.have - d.sold : d.have) : null;
-    h += sec('Wanneer geteld', grp(`<div class="cell stack"><div class="segc" role="group" aria-label="Wanneer geteld">
-        <button data-act="stmoment" data-m="start" aria-pressed="${start}">Vóór de ronde</button><button data-act="stmoment" data-m="end" aria-pressed="${!start}">Na de ronde</button></div></div>`),
-      start ? 'Wat er die dag daarna verkocht is, gaat er nog af.' : 'De verkoop van die dag is er al af.');
-    h += sec('Geteld', grp(`<label class="cell field"><span class="fl">Werkelijk</span>${num('st_counted', e.counted, 'aantal')}</label>`),
-      d ? `Berekend ${start ? 'vóór' : 'na'} de ronde: ${d.have}; verschil ${d.diff > 0 ? '+' : ''}${d.diff}. ${d.diff < 0 ? 'Gaat van de oudste eieren af.' : d.diff > 0 ? 'Komt erbij als extra voorraad.' : ''}${d.sold ? ` (Berekend ${start ? 'na' : 'vóór'} de ronde: ${start ? post : pre}.)` : ''}` : 'Tel wat er echt ligt.');
-  } else if (e.kind === 'adjust') {
-    const neg = e.qty != null ? e.qty < 0 : ui.adjNeg !== false, REASONS = ['Kapot', 'Eigen gebruik', 'Weggegeven', 'Gevonden', 'Te weinig geleverd'];
-    h += sec('Correctie', grp(`<div class="cell stack"><div class="segc" role="group" aria-label="Erbij of eraf">
-        <button data-act="stsign" data-neg="1" aria-pressed="${neg}">Eraf</button><button data-act="stsign" data-neg="0" aria-pressed="${!neg}">Erbij</button></div></div>
-      <label class="cell field"><span class="fl">Eieren</span>${num('st_qty', e.qty != null ? Math.abs(e.qty) : null, 'aantal')}</label>
-      <div class="cell stack"><span class="st">Reden</span><div class="chips">${REASONS.map(r => chip(r, 'streason', `data-r="${esc(r)}"`, e.note === r)).join('')}</div></div>`),
-      neg ? 'Gaat van de oudste eieren af, op de gekozen datum.' : 'Komt erbij als extra voorraad, op de gekozen datum.');
-  } else {
-    const T = todayStr(), future = e.date > T, n = daysBetween(T, e.date);
-    h += sec('Besteld', grp(`<label class="cell field"><span class="fl">Besteld</span>${num('st_ordered', e.ordered, 'aantal')}</label>`),
-      e.delivered == null ? (future ? `Onderweg: komt ${n === 1 ? 'morgen' : `over ${n} dagen`}. Telt mee in het besteladvies.` : 'Nog niet ontvangen. Vul hieronder in wat er kwam.') : '');
-    h += sec('Ontvangen', grp(`<label class="cell field"><span class="fl">Geleverd</span>${num('st_delivered', e.delivered, 'nog niet')}</label>
-      <label class="cell field"><span class="fl">Kapot</span>${num('st_broken', e.broken || '', '0')}</label>
-      ${e.delivered != null ? `<div class="cell"><span class="tx"><span class="tt">Netto erbij</span></span><span class="tr num"><b style="color:var(--label)">${Math.max(0, (e.delivered || 0) - (e.broken || 0))}</b></span></div>` : ''}
-      ${e.delivered == null && (e.ordered || 0) > 0 ? `<button class="cell tint" data-act="stockall"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Alles is binnen: ${e.ordered}</span><span class="st">Daarna kun je kapotte eieren invullen</span></span></button>` : ''}`),
-      future && e.delivered != null ? `Telt pas mee in de voorraad op ${esc(fmtLong(e.date))}; tot dan als onderweg.` : 'Vul in als de levering binnen is. Kapotte eieren gaan van de levering af.');
-    // Achteraf gewijzigd? Een telling na deze levering zet de voorraad weer op wat toen geteld is.
-    const fix = e.delivered != null && !future ? countAfterDelivery(e) : null;
-    if (fix) h += sec('Telling daarna', grp(`<div class="cell"><span class="tx"><span class="tt">Telling vóór de ronde, ${esc(fmtShort(fix.c.date))}: ${fix.c.counted}</span><span class="st">Met deze levering berekend: ${fix.d.have}; de telling is ${Math.abs(fix.d.diff)} ${fix.d.diff > 0 ? 'meer' : 'minder'}</span></span></div>
-      <button class="cell tint" data-act="stcountfix" data-id="${esc(fix.c.id)}"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Telling aanpassen naar ${fix.d.have}</span></span></button>`),
-      `De telling zet de voorraad op ${fix.c.counted}. Klopte die telling met de levering, pas hem dan ook aan. Anders telt het verschil als ${fix.d.diff > 0 ? 'meer' : 'minder'} geteld.`);
   }
   h += sec('Notitie', grp(`<div class="cell"><textarea class="ta" data-field="st_note" placeholder="optioneel">${esc(e.note || '')}</textarea></div>`));
   h += sec('', grp('<button class="cell red center" data-act="stockdel">Verwijder</button>'));
   return h + '</div>';
 }
 
+/* ---------- voorraad-sheets (v3.30): openen slaat niets op, pas Bewaar ---------- */
+// Waarden die van het getal afhangen staan in [data-live]: bij typen worden alleen die bijgewerkt (het veld houdt focus).
+function liveSheet(){
+  const host = document.querySelector('#sheet .sheet-body'); if (!host || !SHEETS[ui.sheet]) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = SHEETS[ui.sheet]();
+  for (const el of host.querySelectorAll('[data-live]')) { const n = tmp.querySelector(`[data-live="${el.dataset.live}"]`); if (n) { el.innerHTML = n.innerHTML; el.className = n.className; } }
+  for (const el of host.querySelectorAll('[data-save]')) { const n = tmp.querySelector(`[data-save="${el.dataset.save}"]`); if (n) { el.disabled = n.disabled; el.innerHTML = n.innerHTML; } }
+}
+const numIn = (f, v, ph, extra) => `<input type="number" inputmode="numeric" min="0" data-field="${f}" value="${v ?? ''}" placeholder="${ph}" ${extra || ''}>`;
+const sheetHead = (title, right) => `<div class="sheet-h tight"><button class="nb" data-act="closesheet">Annuleer</button><div class="nav-t">${title}</div><div class="nav-r">${right || ''}</div></div><div class="sheet-c">`;
+const qBox = (key, q, sub, answer) => `<div class="qbox"><b>${q}</b>${sub ? `<span class="st">${sub}</span>` : ''}<div class="segc mt8" role="group" aria-label="${esc(q)}">
+  <button data-act="${key}" data-v="ja" aria-pressed="${answer === 'ja'}">Ja</button><button data-act="${key}" data-v="nee" aria-pressed="${answer === 'nee'}">Nee</button></div></div>`;
+
+// "Waarom 142?": de som vanaf de laatste telling, met wie en wanneer
+function sheetWhy(){
+  const T = todayStr(), st = stockNow(T);
+  if (!st) { ui.sheet = null; return ''; }
+  const line = (t, sub, n, cls) => `<div class="cell"><span class="tx"><span class="tt">${t}</span>${sub ? `<span class="st">${sub}</span>` : ''}</span><span class="tr num ${cls || ''}">${n}</span></div>`;
+  const i = st.anchor ? st.chain.findIndex(c => c.type === 'count' && c.id === st.anchor) : -1, after = st.chain.slice(i + 1);
+  let g = '';
+  if (i >= 0) { const c = stockById(st.anchor), by = whoName(c.by);
+    g += line('<b>Laatste telling</b>', `${esc(fmtShort(c.date))} ${validAt(c) ? hm(c.at) : c.moment === 'start' ? 'vóór de ronde' : 'eind van de dag'}${by ? ` · ${esc(by)}` : ''}`, `<b style="color:var(--label)">${c.counted}</b>`); }
+  else g += line('<b>Begin</b>', `eerste levering of telling, ${esc(fmtShort(st.start))}`, 0);
+  const sales = new Map(); let adj = '';
+  for (const c of after) {
+    if (c.type === 'sale') { const v = db.visits.find(x => x.id === c.id); sales.set(c.date, (sales.get(c.date) || 0) + (v ? v.eggs : 0)); continue; }
+    const e = stockById(c.id); if (!e) continue;
+    if (c.type === 'delivery') g += delState(e) === 'ordered'
+      ? line(`+ Nog niet bevestigd: levering ${esc(fmtShort(e.date))}`, `${e.ordered} besteld`, `+${delNet(e)}`, 'orange')
+      : line(`+ Erbij: levering ${esc(fmtShort(e.date))}`, delSub(e), `+${delNet(e)}`);
+    else if (c.type === 'adjust') { const n = splitNote(e.note); adj += line(`${e.qty < 0 ? '− Eraf' : '+ Erbij'}${n.reason ? ` · ${esc(n.reason)}` : ''}`, [esc(fmtShort(e.date)) + (validAt(e) ? ' ' + hm(e.at) : ''), esc(whoName(e.by))].filter(Boolean).join(' · '), sgn(e.qty)); }
+  }
+  if (sales.size) g += line(`− Verkocht${i >= 0 ? ' na de telling' : ''}`, [...sales].map(([d, n]) => `${fmtShort(d)} ${n}${d === T ? ' (tot nu)' : ''}`).join(' · '), `−${sum([...sales.values()])}`);
+  g += adj;
+  const now = new Date();
+  g += line('<b>= Voorraad nu</b>', `${esc(fmtShort(T))}, ${pad(now.getHours())}:${pad(now.getMinutes())}`, `<b style="color:var(--label)">${st.stock}</b>`);
+  let h = `<div class="sheet-h"><span></span><div class="nav-t">Waarom ${mn(st.stock)}?</div><div class="nav-r"><button class="nb bold" data-act="closesheet">Sluit</button></div></div><div class="sheet-c">`;
+  h += sec('', grp(g), 'Verkoop telt op het moment dat je hem invoert. Wat na de telling is ingevoerd, gaat eraf.');
+  const need = todayNeed(T);
+  if (need.n) h += sec('Straks', grp(line('Vandaag nog nodig', `${plural(need.n, 'adres', 'adressen')} open`, need.eggs) + (st.stock - need.eggs >= 0 ? line('Over na de ronde', 'verwacht', `±${st.stock - need.eggs}`) : line('Tekort voor de ronde', 'verwacht', `<b style="color:var(--red)">−${need.eggs - st.stock}</b>`))));
+  h += sec('', grp(`<button class="cell tint" data-act="stocknew" data-kind="count"><span class="tx"><span class="tt">Klopt niet? Tel de voorraad</span></span>${chev()}</button>
+    <button class="cell" data-act="histgo"><span class="tx"><span class="tt">Alles in de geschiedenis</span></span>${chev()}</button>
+    <a class="cell" href="../?article=eggs-voorraad"><span class="tx"><span class="tt">Hoe rekent de app?</span><span class="st">Kennisbank</span></span>${chev()}</a>`));
+  return h + '</div>';
+}
+
+// Eenmalig na de update naar v3.30: was (oude berekening, bevroren in scripts/lib/stock-old.mjs) en nu
+async function stockUpdateNote(){
+  if (ui.stock330 && ui.stock330.done) return;
+  const T = todayStr(), st = stockNow(T);
+  if (!stockEvents().some(e => e.kind === 'delivery' || e.kind === 'count')) { ui.stock330 = { done: true, seen: true }; saveUi(); return; }
+  let was = null;
+  try { const m = await import('../scripts/lib/stock-old.mjs'); const o = m.makeStockAt({ stock: stockEvents(), visits: db.visits })(T); was = o ? o.stock : null; } catch (e) { return; } // offline: volgende keer
+  const now = st ? st.stock : null, reasons = [];
+  if (was !== now && now != null) {
+    let rest = now - (was || 0);
+    for (const id of st.openList) { const e = stockById(id); if (!e) continue; reasons.push({ n: delNet(e), t: `De levering van ${fmtShort(e.date)} telt al mee. Nog niet bevestigd: bevestig hem op de kaart.` }); rest -= delNet(e); }
+    if (rest) reasons.push({ n: rest, t: was == null ? 'Je eerste telling telt nu mee, ook als die vóór de eerste levering lag.' : 'Verkoop en tellingen staan nu op volgorde van het moment waarop ze zijn ingevoerd (bijv. een telling vóór de eerste levering, of twee tellingen op één dag).' });
+  }
+  ui.stock330 = { done: true, seen: false, was: was ?? 0, now: now ?? 0, reasons, date: T };
+  saveUi();
+  if (was !== now && !ui.sheet && ['order', 'home'].includes(ui.view)) openSheet('stocknote'); else if (ui.view === 'order') render();
+}
+function sheetStockNote(){
+  const n = ui.stock330; if (!n) { ui.sheet = null; return ''; }
+  let h = `<div class="sheet-h"><span></span><div class="nav-t">Nieuw</div><div class="nav-r"><button class="nb bold" data-act="stocknoteok">Begrepen</button></div></div><div class="sheet-c">`;
+  h += `<div class="lt" style="padding-top:8px"><h1 style="font-size:1.6rem;hyphens:manual;-webkit-hyphens:manual">De voorraad rekent nu anders</h1><div class="sub">Jullie gegevens zijn niet veranderd. De app rekent ze anders.</div></div>`;
+  h += sec('', grp(`<div class="cell"><span class="tx"><span class="tt">Voorraad nu</span></span><span class="tr num"><s style="color:var(--label2)">${mn(n.was)}</s> <b style="color:var(--label)">${mn(n.now)}</b></span></div>`));
+  if (n.reasons && n.reasons.length) h += sec('Waarom anders', grp(n.reasons.map(r => `<div class="cell"><span class="tx"><span class="st" style="color:var(--label)">${esc(r.t)}</span></span><span class="tr num">${sgn(r.n)}</span></div>`).join('')
+    + `<div class="cell"><span class="tx"><span class="tt"><b>= ${mn(n.was)} ${n.reasons.map(r => r.n < 0 ? `− ${-r.n}` : `+ ${r.n}`).join(' ')} = ${mn(n.now)}</b></span></span></div>`));
+  h += sec('', grp(`<button class="btn" data-act="stocknoteok">Begrepen</button>`).replace('class="grp"', 'class="grp" style="background:none"'));
+  h += sec('', grp(`<button class="cell" data-act="stockwhy"><span class="tx"><span class="tt">Waarom ${mn(n.now)}?</span></span>${chev()}</button>
+    <button class="cell" data-act="stocknew" data-kind="count"><span class="tx"><span class="tt">Klopt niet? Tel de voorraad</span></span>${chev()}</button>
+    <a class="cell" href="../?article=eggs-voorraad"><span class="tx"><span class="tt">Lees meer</span><span class="st">Kennisbank</span></span>${chev()}</a>`));
+  return h + '</div>';
+}
+
+// Levering of bestelling: drie keuzes bovenaan (Besteld / Binnen / Niet gekomen), één knop Bewaar onderaan.
+function openDel(id, mode, preset){
+  const e = id ? stockById(id) : null, T = todayStr();
+  const s = e ? delState(e) : null;
+  ui.dd = e ? { id: e.id, isNew: false, date: e.date, ordered: e.ordered ?? null, delivered: e.delivered ?? (mode === 'in' ? e.ordered ?? null : null), broken: e.broken || 0, note: e.note || '', answer: null,
+      mode: mode || (s === 'ordered' || s === 'empty' ? 'ordered' : s === 'missed' ? 'missed' : 'in') }
+    : { id: uid(), isNew: true, date: T, ordered: null, delivered: null, broken: 0, note: '', answer: null, mode: 'in', ...(preset || {}) };
+  openSheet('del');
+  if (ui.dd.isNew) setTimeout(() => { const f = document.querySelector(ui.dd.mode === 'ordered' ? '[data-field=dd_ordered]' : '[data-field=dd_delivered]'); if (f && !f.value) f.focus(); }, 400);
+}
+// De levering zoals hij na Bewaar is (zonder antwoord op de vraag), en de vraag zelf
+function delDraft(){
+  const d = ui.dd, T = todayStr(), orig = d.isNew ? null : stockById(d.id);
+  const e = orig ? { ...orig } : { id: d.id, kind: 'delivery', broken: 0, counted: null, box6: null, box10: null, note: '', ...(S.userId ? { by: S.userId } : {}) };
+  e.ordered = d.ordered; e.note = d.note;
+  const early = d.mode === 'in' && d.date > T ? daysBetween(T, d.date) : 0;
+  e.date = early === 1 ? T : d.date;
+  if (d.mode === 'ordered') { e.delivered = null; e.broken = 0; }
+  else if (d.mode === 'missed') { e.delivered = 0; e.broken = 0; }
+  else { e.delivered = d.delivered; e.broken = Math.min(d.broken || 0, d.delivered || 0); }
+  const q = d.mode === 'in' ? deliveryQuestion(stockEvents().filter(x => x.id !== e.id), e) : null;
+  return { e, q, early, orig };
+}
+function sheetDel(){
+  const d = ui.dd; if (!d) { ui.sheet = null; return ''; }
+  const T = todayStr(), { e, q, early, orig } = delDraft(), from = stockFrom();
+  const stock = stockEvents(), cur = stockNow(T), curS = cur ? cur.stock : null;
+  const others = stock.filter(x => x.id !== e.id);
+  const final = q && d.answer ? deliveryAnswer(e, q, d.answer) : e;
+  const r = stockWith([...others, final], T);
+  const badBroken = d.mode === 'in' && (d.broken || 0) > (d.delivered || 0) && d.delivered != null;
+  const title = `${d.isNew ? (d.mode === 'ordered' ? 'Bestelling' : 'Levering') : 'Levering'} ${esc(fmtShort(d.date))}`;
+  let h = sheetHead(d.isNew ? (d.mode === 'ordered' ? 'Bestelling toevoegen' : 'Levering toevoegen') : title);
+  h += `<div class="sec" style="margin-top:8px"><div class="segc" role="group" aria-label="Stand van de levering">${[['ordered', 'Besteld'], ['in', 'Binnen'], ['missed', 'Niet gekomen']].map(([k, l]) => `<button data-act="ddmode" data-m="${k}" aria-pressed="${d.mode === k}">${l}</button>`).join('')}</div></div>`;
+  let g = `<label class="cell field"><span class="fl">Leverdag</span><input type="date" data-field="dd_date" value="${esc(d.date)}"></label>`;
+  g += `<label class="cell field"><span class="fl">Besteld</span>${numIn('dd_ordered', d.ordered, d.mode === 'in' ? 'optioneel' : 'aantal')}</label>`;
+  if (d.mode === 'in') g += `<label class="cell field"><span class="fl">Gekregen</span>${numIn('dd_delivered', d.delivered, 'aantal')}</label>
+    <label class="cell field"><span class="fl">Waarvan kapot</span>${numIn('dd_broken', d.broken || '', '0')}</label>
+    <div class="cell" data-live="net"><span class="tx"><span class="tt"><b>Erbij</b></span></span><span class="tr num"><b style="color:${badBroken ? 'var(--red)' : 'var(--label)'}">${d.delivered != null ? Math.max(0, d.delivered - Math.min(d.broken || 0, d.delivered)) : '–'}</b></span></div>`;
+  // uitleg en waarschuwingen
+  let info = '';
+  if (early === 1) info += `<div class="banner blue mt8">${I('info')}<div><b>Een dag eerder binnen.</b> De leverdag wordt vandaag: <s>${esc(fmtShort(d.date))}</s> → ${esc(fmtShort(T))}.</div></div>`;
+  if (early > 1) info += `<div class="banner red mt8">${I('warn')}<div><b>Binnen kan vanaf ${esc(fmtShort(addDays(d.date, -1)))}.</b> Kwam hij echt eerder? Pas eerst de leverdag aan.</div></div>`;
+  if (badBroken) info += `<p class="sec-f" style="color:var(--red)">Kapot kan niet meer zijn dan gekregen.</p>`;
+  const dupList = liveDel(e) ? others.filter(x => liveDel(x) && x.date === e.date) : [];
+  if (dupList.length) info += `<div class="banner yellow mt8">${I('warn')}<div><b>Er staat al een levering op ${esc(fmtShort(e.date))}</b> (${dupList.map(x => `${delNet(x)}, ${delTitle(x)}${whoName(x.by) ? `, door ${esc(whoName(x.by))}` : ''}${validAt(x) ? ` om ${hm(x.at)}` : ''}`).join('; ')}). Eén te veel? Open die dan bij Geschiedenis en kies Verwijder.</div></div>`;
+  if (q) {
+    const yes = stockWith([...others, deliveryAnswer(e, q, 'ja')], T), no = stockWith([...others, deliveryAnswer(e, q, 'nee')], T), c0 = cur && cur.diffs[q.id];
+    const by = whoName(q.by), dY = yes && yes.diffs[q.id];
+    info += qBox('ddans', `Lag deze levering er al toen ${by ? esc(by) : 'er'} om ${hm(q.at)} ${by ? 'telde' : 'geteld werd'}?`, `${by ? esc(cap(by)) : 'Er'} telde ${q.counted}${c0 ? `. De app dacht ${mn(c0.before)}` : ''}.`, d.answer)
+      + `<p class="sec-f">Ja: hij zat in de telling. Voorraad nu blijft ${mn(yes ? yes.stock : '–')}${dY ? `; het verschil bij die telling wordt ${sgn(dY.diff)}${c0 ? ` (was ${sgn(c0.diff)})` : ''}` : ''}. Nee: hij kwam erna. Voorraad nu wordt ${mn(curS ?? 0)} → ${mn(no ? no.stock : '–')}.</p>`;
+  } else if (d.mode !== 'ordered' && e.delivered != null && !early) {
+    const b = backdateNotice({ stock, visits: db.visits, from, T, delivery: e });
+    if (b.type === 'info') { const c = stockById(b.count), by = c && whoName(c.by);
+      info += `<div class="banner yellow mt8">${I('info')}<div><b>Deze levering is ouder dan de laatste telling.</b> ${by ? esc(cap(by)) + ' telde' : 'Geteld'} ${c ? esc(fmtShort(c.date)) + (validAt(c) ? ' ' + hm(c.at) : '') : ''}. Voorraad nu verandert niet: blijft ${mn(b.stock)}. Het verschil bij die telling wordt ${sgn(b.diff)} (was ${sgn(b.diffWas)}). Zat hij al in die telling, dan is dit goed zo.</div></div>`; }
+    if (b.type === 'warn') info += `<div class="banner yellow mt8">${I('warn')}<div><b>Deze levering ligt vóór je eerste telling of levering.</b> Voorraad nu wordt ${mn(b.before)} → ${mn(b.after)}, want alle verkoop sinds ${esc(fmtShort(e.date))} telt dan mee. Tel daarna even.</div></div>`;
+  }
+  // effect op voorraad nu
+  let fx = '';
+  if (q || info.includes('Voorraad nu wordt')) fx = '';
+  else if (r && curS != null && r.stock !== curS) fx = `Voorraad nu wordt ${mn(curS)} → ${mn(r.stock)}.`;
+  else if (d.mode === 'ordered' && e.date > T) fx = 'Telt mee in het besteladvies, en vanaf de leverdag in de voorraad.';
+  else if (d.mode === 'ordered' && e.date < from) fx = 'Bestelling van vóór de update: telt pas mee als je hem op Binnen zet.';
+  else if (d.mode === 'missed') fx = 'Hij telt niet meer mee.';
+  else if (r && curS == null) fx = `Voorraad nu wordt ${mn(r.stock)}.`;
+  h += `<div class="sec"><div class="grp">${g}</div><div data-live="info">${info}${fx ? `<p class="sec-f">${fx}</p>` : ''}</div></div>`;
+  // over: wat er lag vlak voor deze levering, en vlak voor de volgende
+  if (!d.isNew && orig && delState(orig) === 'received' && orig.delivered > 0 && cur) {
+    const ch = cur.chain, i = ch.findIndex(c => c.type === 'delivery' && c.id === orig.id);
+    if (i >= 0) {
+      const prevD = ch.slice(0, i).reverse().find(c => c.type === 'delivery' && (stockById(c.id) || {}).delivered > 0), nextD = ch.slice(i + 1).find(c => c.type === 'delivery' && (stockById(c.id) || {}).delivered > 0);
+      const pct = (n, base) => base > 0 ? ` · ${Math.round(n / base * 100)}%` : '';
+      const pe = prevD && stockById(prevD.id);
+      h += sec('Over', grp(`<div class="cell"><span class="tx"><span class="tt">Over van de vorige levering</span><span class="st">${pe ? `${esc(fmtShort(pe.date))} · stand vlak voor deze levering` : 'geen vorige levering'}</span></span><span class="tr num">${pe ? ch[i].before + pct(ch[i].before, delNet(pe)) : '–'}</span></div>
+        <div class="cell"><span class="tx"><span class="tt">Over van deze levering</span><span class="st">${nextD ? `stand vlak voor de levering van ${esc(fmtShort(nextD.date))}` : 'loopt nog'}</span></span><span class="tr num">${nextD ? nextD.before + pct(nextD.before, delNet(orig)) : ''}</span></div>`));
+    }
+  }
+  h += sec('Notitie', grp(`<div class="cell"><textarea class="ta" data-field="dd_note" placeholder="optioneel">${esc(d.note || '')}</textarea></div>`));
+  const net = e.delivered != null ? delNet(e) : 0;
+  const ok = d.mode === 'ordered' ? d.ordered > 0 : d.mode === 'missed' ? d.ordered > 0 : d.delivered != null && !badBroken && early < 2 && (!q || !!d.answer);
+  const label = d.mode === 'ordered' ? 'Bewaar bestelling' : d.mode === 'missed' ? (d.ordered > 0 ? 'Bewaar: niet gekomen' : 'Vul in hoeveel er besteld was')
+    : q && !d.answer ? 'Kies eerst Ja of Nee' : q && d.answer === 'ja' ? 'Bewaar: zat in de telling' : `Bewaar: ${net} erbij${e.date !== d.date || e.date !== T ? ` op ${fmtShort(e.date)}` : ''}`;
+  h += `<div class="sec"><button class="btn green" data-act="ddsave" data-save="dd" ${ok ? '' : 'disabled'}>${I('check')}${esc(label)}</button>
+    <p class="sec-f">Openen slaat niets op. Annuleer = er verandert niets.</p>
+    ${d.isNew ? '' : '<button class="btn gray red mt8" data-act="dddel">Verwijder levering</button>'}</div>`;
+  return h + '</div>';
+}
+function saveDel(){
+  const d = ui.dd; if (!d) return;
+  const { e, q } = delDraft(), final = q ? deliveryAnswer(e, q, d.answer) : e;
+  if (q && !d.answer) return;
+  const i = db.stock.findIndex(x => x.id === final.id);
+  if (i < 0) db.stock.push(final); else db.stock[i] = final;
+  save(); ui.dd = null; ui.sheet = null; renderSheet(); render();
+  toast(d.mode === 'ordered' ? `Bestelling vastgelegd: ${final.ordered} voor ${fmtShort(final.date)}` : d.mode === 'missed' ? 'Levering niet gekomen' : `Levering binnen: ${delNet(final)} erbij`);
+}
+// Snel bevestigen vanaf de kaart. Moet de vraag over een eerdere telling komen, dan de sheet.
+function quickDel(id, kind){
+  const e = stockById(id); if (!e) return;
+  if (kind === 'other') { openDel(id, 'in'); return; }
+  const before = { ...e }, T = todayStr();
+  const next = kind === 'missed' ? { ...e, delivered: 0, broken: 0 } : { ...e, delivered: e.ordered, broken: 0 };
+  if (kind === 'in' && e.date > T) { openDel(id, 'in'); return; } // te vroeg: leverdag zichtbaar aanpassen in de sheet
+  if (kind === 'in' && deliveryQuestion(stockEvents().filter(x => x.id !== id), next)) { openDel(id, 'in'); return; }
+  Object.assign(e, next); save(); render();
+  toast(kind === 'missed' ? `Levering ${fmtShort(e.date)} niet gekomen` : `Levering ${fmtShort(e.date)} binnen: ${delNet(e)} erbij`, 'Ongedaan', () => { const x = stockById(id); if (x) { Object.keys(x).forEach(k => delete x[k]); Object.assign(x, before); save(); render(); } });
+}
+
+// Tellen: Nu of Gisteravond. Bij een open levering op die dag eerst Ja/Nee (geen standaard).
+function openCount(id){
+  const e = id ? stockById(id) : null;
+  ui.cd = e ? { id: e.id, isNew: false, counted: e.counted, note: e.note || '' } : { id: uid(), isNew: true, choice: 'now', counted: null, answer: null, missed: [], note: '', now: new Date().toISOString() };
+  openSheet('count');
+  setTimeout(() => { const f = document.querySelector('[data-field=cd_counted]'); if (f && !f.value) f.focus(); }, 400);
+}
+function countView(){
+  const c = ui.cd, T = todayStr();
+  const cp = countPlan({ stock: stockEvents(), visits: db.visits, from: stockFrom(), T, now: c.now, choice: c.choice, counted: c.counted ?? 0, answer: c.answer, id: c.id, missed: c.missed });
+  const r = cp.canSave ? stockWith(cp.stock, T) : null, d = r && r.diffs[c.id];
+  return { cp, r, before: d ? d.before : null, diff: d && c.counted != null ? c.counted - d.before : null };
+}
+function sheetCount(){
+  const c = ui.cd; if (!c) { ui.sheet = null; return ''; }
+  const T = todayStr();
+  if (!c.isNew) return sheetCountEdit(c, T);
+  const { cp, r, before, diff } = countView(), date = cp.date, nowT = hm(c.now);
+  let h = sheetHead('Tellen', `<button class="nb bold" data-act="cdsave" data-save="cdtop" ${c.counted != null && cp.canSave ? '' : 'disabled'}>Bewaar</button>`);
+  h += `<h2 class="sec-h" style="margin-top:8px">Wanneer heb je geteld?</h2><div class="segc tall" role="group" aria-label="Wanneer geteld">
+    <button data-act="cdwhen" data-v="now" aria-pressed="${c.choice === 'now'}">Nu<small>${esc(DSH[dow(T)])} ${nowT}</small></button>
+    <button data-act="cdwhen" data-v="yesterday" aria-pressed="${c.choice === 'yesterday'}">Gisteravond<small>na alles van ${esc(fmtShort(addDays(T, -1)))}</small></button></div>`;
+  let q = '';
+  if (cp.needsQuestion) { const o = cp.openDel.map(stockById).filter(Boolean);
+    q = `<div class="sec">${qBox('cdans', `Zit de levering van ${esc(fmtShort(date))} (${sum(o, x => x.ordered || 0)}) in je telling?`, `${sum(o, x => x.ordered || 0)} besteld, nog niet bevestigd. Kies Ja of Nee.`, c.answer)}</div>`; }
+  h += q;
+  const sub = cp.needsQuestion ? (c.answer === 'ja' ? 'met de levering' : c.answer === 'nee' ? 'zonder de levering' : 'kies eerst Ja of Nee') : c.choice === 'yesterday' ? `eind ${esc(fmtShort(date))}` : '';
+  const nowSt = stockNow(T), need = todayNeed(T), todayDay = r && r.days.find(x => x.date === T);
+  // uitleg en waarschuwingen
+  let info = '';
+  if (cp.canSave && c.counted != null) {
+    if (c.choice === 'now') info += `<p class="sec-f">Voorraad nu wordt ${r.stock !== c.counted ? `${c.counted} + ${r.stock - c.counted} = ${r.stock}${c.answer === 'nee' ? ' (nog niet bevestigd)' : ''}` : r.stock}. Verkoop die je hierna invoert, gaat eraf.${c.answer === 'nee' ? ' De app onthoudt dat de levering na je telling kwam: bij Binnen vraagt hij het niet nog eens.' : ''}</p>`;
+    else { const off = todayDay ? todayDay.sold - todayDay.adj : 0;
+      info += `<p class="sec-f">${todayDay && (todayDay.sold || todayDay.adj) ? `Vandaag gaat er nog af: ${todayDay.sold} verkocht${todayDay.adj ? ` en ${-todayDay.adj > 0 ? `${-todayDay.adj} eraf` : `${todayDay.adj} erbij`}` : ''}. Voorraad nu wordt ${c.counted} − ${off} = ${r.stock}.` : `Voorraad nu wordt ${r.stock}.`}</p>`; }
+    if (diff != null && bigDiff(diff, before)) {
+      const openIn = (nowSt ? nowSt.openList : []).map(stockById).filter(x => x && x.date <= date && !cp.openDel.includes(x.id) && !c.missed.includes(x.id));
+      if (c.answer === 'ja' && diff < 0) info += `<div class="banner red mt8">${I('warn')}<div><b>Verschil ${sgn(diff)}. Klopt dat?</b> Lag de levering er echt al? Anders kies Nee.</div></div>`;
+      else if (diff > 0) info += `<div class="banner red mt8">${I('warn')}<div><b>Verschil ${sgn(diff)}. Klopt dat?</b> Dat is veel. Typfout? Of is er een levering niet ingevoerd?</div></div>`;
+      else if (openIn.length) { const o = openIn[openIn.length - 1];
+        info += `<div class="banner red mt8">${I('warn')}<div><b>Verschil ${sgn(diff)}. Levering van ${esc(fmtShort(o.date))} niet gekomen?</b> Hij staat nog als besteld en telt al mee. De app zei ${mn(before)}, jij telt ${c.counted}.
+          <button class="btn gray red mt8" data-act="cdmissed" data-id="${esc(o.id)}">Niet gekomen</button></div></div>`; }
+      else info += `<div class="banner red mt8">${I('warn')}<div><b>Verschil ${sgn(diff)}. Klopt dat?</b> Typfout? Pas dan je telling aan.</div></div>`;
+    }
+  }
+  if (c.choice === 'now' && need.n) info += `<p class="sec-f"><b>Nog ${plural(need.n, 'adres', 'adressen')} van vandaag niet ingevuld.</b> Die gaan er straks nog af.</p>`;
+  if (c.missed.length) info += `<p class="sec-f">Levering van ${c.missed.map(id => esc(fmtShort((stockById(id) || {}).date || T))).join(', ')} wordt op Niet gekomen gezet.</p>`;
+  h += `<div class="sec"><div class="grp"><div class="cell field" data-live="app"><span class="fl">Volgens de app${sub ? `<span class="st sub">${sub}</span>` : ''}</span><span class="tr num">${before ?? '–'}</span></div>
+    <label class="cell field"><span class="fl"><b>Jij telt</b></span>${numIn('cd_counted', c.counted, 'aantal')}</label>
+    <div class="cell field" data-live="diff"><span class="fl">Verschil</span><span class="tr num ${diff ? (bigDiff(diff, before) ? 'red' : '') : ''}"><b>${diff == null ? '–' : sgn(diff)}</b></span></div></div>
+    <div data-live="info">${info}${cp.needsQuestion && !c.answer ? '<p class="sec-f">Bewaar staat uit tot je Ja of Nee kiest.</p>' : ''}</div></div>`;
+  h += sec('Notitie', grp(`<div class="cell"><textarea class="ta" data-field="cd_note" placeholder="optioneel">${esc(c.note || '')}</textarea></div>`));
+  h += `<div class="sec"><button class="btn green" data-act="cdsave" data-save="cd" ${c.counted != null && cp.canSave ? '' : 'disabled'}>${I('check')}Bewaar</button></div>`;
+  return h + '</div>';
+}
+function sheetCountEdit(c, T){
+  const e = stockById(c.id); if (!e) { ui.sheet = null; return ''; }
+  const st = stockNow(T), d = st && st.diffs[e.id], diff = d && c.counted != null ? c.counted - d.before : null, by = whoName(e.by);
+  let h = sheetHead('Telling', `<button class="nb bold" data-act="cdsave" data-save="cdtop" ${c.counted != null ? '' : 'disabled'}>Bewaar</button>`);
+  h += sec('', grp(`<div class="cell"><span class="tx"><span class="tt">${esc(fmtLong(e.date))}</span><span class="st">${validAt(e) ? `geteld om ${hm(e.at)}` : e.moment === 'start' ? 'vóór de ronde (telling van vóór v3.30)' : 'eind van de dag'}${by ? ` · ${esc(by)}` : ''}</span></span></div>
+    <div class="cell field" data-live="app"><span class="fl">Volgens de app</span><span class="tr num">${d ? d.before : '–'}</span></div>
+    <label class="cell field"><span class="fl"><b>Geteld</b></span>${numIn('cd_counted', c.counted, 'aantal')}</label>
+    <div class="cell field" data-live="diff"><span class="fl">Verschil</span><span class="tr num"><b>${diff == null ? '–' : sgn(diff)}</b></span></div>`),
+    'Een telling zet de voorraad op wat er toen lag. Alles daarna telt vanaf hier verder.');
+  h += sec('Notitie', grp(`<div class="cell"><textarea class="ta" data-field="cd_note" placeholder="optioneel">${esc(c.note || '')}</textarea></div>`));
+  h += `<div class="sec"><button class="btn green" data-act="cdsave" data-save="cd" ${c.counted != null ? '' : 'disabled'}>${I('check')}Bewaar</button>
+    <button class="btn gray red mt8" data-act="stockdel2" data-id="${esc(e.id)}">Verwijder telling</button></div>`;
+  return h + '</div>';
+}
+function saveCount(){
+  const c = ui.cd; if (!c || c.counted == null) return;
+  if (!c.isNew) { const e = stockById(c.id); if (e) { e.counted = c.counted; e.note = c.note; save(); } }
+  else {
+    c.now = new Date().toISOString();
+    const cp = countPlan({ stock: stockEvents(), visits: db.visits, from: stockFrom(), T: todayStr(), now: c.now, choice: c.choice, counted: c.counted, answer: c.answer, id: c.id, missed: c.missed });
+    if (!cp.canSave) return;
+    Object.assign(cp.count, { note: c.note, broken: 0, ordered: null, delivered: null, box6: null, box10: null, qty: null, ...(S.userId ? { by: S.userId } : {}) });
+    db.stock = cp.stock; save();
+  }
+  ui.cd = null; ui.sheet = null; renderSheet(); render(); toast('Telling bewaard');
+}
+
+// Eraf / erbij: reden los van de notitie; tijd = moment van bewaren als de datum vandaag is, anders geen tijd
+function openAdj(id){
+  const e = id ? stockById(id) : null, n = splitNote(e && e.note);
+  ui.ad = e ? { id: e.id, isNew: false, neg: (e.qty || 0) < 0, qty: e.qty != null ? Math.abs(e.qty) : null, date: e.date, reason: n.reason, note: n.text }
+    : { id: uid(), isNew: true, neg: true, qty: null, date: todayStr(), reason: '', note: '' };
+  openSheet('adj');
+  if (!e) setTimeout(() => { const f = document.querySelector('[data-field=ad_qty]'); if (f) f.focus(); }, 400);
+}
+function adjDraft(){
+  const a = ui.ad, T = todayStr(), orig = a.isNew ? null : stockById(a.id);
+  const e = orig ? { ...orig } : { id: a.id, kind: 'adjust', ordered: null, delivered: null, broken: 0, counted: null, box6: null, box10: null, ...(S.userId ? { by: S.userId } : {}) };
+  e.qty = a.qty ? (a.neg ? -1 : 1) * a.qty : null; e.date = a.date; e.note = joinNote(a.reason, a.note);
+  if (a.date === T) { if (!orig || orig.date !== T || !validAt(orig)) e.at = new Date().toISOString(); }
+  else if ('at' in e) e.at = null;
+  return e;
+}
+function sheetAdj(){
+  const a = ui.ad; if (!a) { ui.sheet = null; return ''; }
+  const T = todayStr(), e = adjDraft(), others = stockEvents().filter(x => x.id !== a.id);
+  const w0 = stockWith(others, T), w1 = stockWith([...others, e], T);
+  const reasons = a.neg ? ADJ_OUT : ADJ_IN;
+  let h = sheetHead('Eraf / erbij', `<button class="nb bold" data-act="adsave" data-save="adtop" ${a.qty ? '' : 'disabled'}>Bewaar</button>`);
+  h += `<div class="sec" style="margin-top:8px"><div class="segc" role="group" aria-label="Eraf of erbij"><button data-act="adsign" data-neg="1" aria-pressed="${a.neg}">Eraf</button><button data-act="adsign" data-neg="0" aria-pressed="${!a.neg}">Erbij</button></div></div>`;
+  h += `<div class="sec"><div class="grp"><label class="cell field"><span class="fl">Eieren</span>${numIn('ad_qty', a.qty, 'aantal')}</label>
+    <label class="cell field"><span class="fl">Datum</span><input type="date" data-field="ad_date" value="${esc(a.date)}"></label></div>
+    <p class="sec-f" data-live="fx">${a.qty && a.date <= T && w1 ? `Zonder deze regel: ${w0 ? w0.stock : 0}. Met: ${w1.stock}. ` : ''}${a.date === T ? 'Vandaag: de tijd is het moment van bewaren.' : 'Andere dag: geen tijd, telt aan het eind van die dag.'}</p></div>`;
+  h += sec('Reden', grp(`<div class="cell stack"><div class="chips">${reasons.map(r => chip(r, 'adreason', `data-r="${esc(r)}"`, a.reason === r)).join('')}${a.reason && !reasons.includes(a.reason) ? chip(esc(a.reason), 'adreason', `data-r="${esc(a.reason)}"`, true) : ''}</div></div>`),
+    a.neg ? 'Kapot bij een levering? Vul dat in bij de levering.' : '');
+  h += sec('Notitie', grp(`<div class="cell"><textarea class="ta" data-field="ad_note" placeholder="optioneel">${esc(a.note || '')}</textarea></div>`), 'De notitie blijft staan als je een andere reden kiest.');
+  h += `<div class="sec"><button class="btn green" data-act="adsave" data-save="ad" ${a.qty ? '' : 'disabled'}>${I('check')}Bewaar</button>
+    ${a.isNew ? '' : `<button class="btn gray red mt8" data-act="stockdel2" data-id="${esc(a.id)}">Verwijder</button>`}</div>`;
+  return h + '</div>';
+}
+function saveAdj(){
+  const a = ui.ad; if (!a || !a.qty) return;
+  const e = adjDraft(), i = db.stock.findIndex(x => x.id === e.id);
+  if (i < 0) db.stock.push(e); else db.stock[i] = e;
+  save(); ui.ad = null; ui.sheet = null; renderSheet(); render(); toast(`${e.qty < 0 ? 'Eraf' : 'Erbij'}: ${Math.abs(e.qty)}`);
+}
+
 /* ---------- Route ---------- */
 function vRoute(){
-  const n = db.addresses.length, ex = db.addresses.filter(a => a.excluded).length;
+  const list = activeAddrs(), n = list.length, removed = db.addresses.filter(a => a.excluded);
   const editing = !!ui.routeEdit && n > 0;
   if (ui.sel && n) return vRouteSelect();
   let h = navBar({ left: n ? `<button class="nb ${editing ? 'bold' : ''}" data-act="routeedit">${editing ? 'Gereed' : 'Wijzig'}</button>` : '', right: `${syncButton()}<button class="nb" data-act="new" aria-label="Adres toevoegen">${I('plus')}</button>` });
-  h += '<main>' + largeTitle('Route', n ? `${plural(n, 'adres', 'adressen')}${ex ? ` · ${ex} uitgesloten` : ''}` : '');
+  h += '<main>' + largeTitle('Route', n ? plural(n, 'adres', 'adressen') : '');
   h += sec('', grp(`<button class="cell" data-act="bulk"><span class="ico" style="background:var(--tint)">${I('paste')}</span><span class="tx"><span class="tt">Lijst plakken</span><span class="st">Hele route in één keer invoeren</span></span>${chev()}</button>`
     + (n > 1 ? `<button class="cell" data-act="selstart"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Reeks wijzigen</span><span class="st">Voorkeursdag of frequentie voor een stuk van de route</span></span>${chev()}</button>` : '')));
   if (!n) h += `<div class="empty">${I('map')}<h2>Nog geen adressen</h2><p>Plak de looproute in de volgorde waarin jullie lopen, of voeg adressen één voor één toe met +.</p></div>`;
   else {
-    h += sec('Loopvolgorde', grp(db.addresses.map((a, i) => {
+    h += sec('Loopvolgorde', grp(list.map((a, i) => {
       const meta = [];
       if (a.prefDays && a.prefDays.length) meta.push(a.prefDays.slice().sort(byMon).map(d => DSH[d]).join('/'));
       if (freqOf(a) > 1) meta.push(`om de ${freqOf(a)} wkn`);
       if (a.name) meta.push(esc(a.name));
-      if (a.excluded) meta.unshift('<span class="badge red">uitgesloten</span>');
       const txt = `<span class="no">${i + 1}</span><span class="tx"><span class="tt">${esc(label(a))}</span>${meta.length ? `<span class="st one">${meta.join(' · ')}</span>` : ''}</span>`;
-      if (editing) return `<div class="cell ind ${a.excluded ? 'dim' : ''}">${txt}
+      if (editing) return `<div class="cell ind">${txt}
         <button class="nb" data-act="up" data-id="${a.id}" ${i ? '' : 'disabled style="opacity:.25"'} aria-label="${esc(label(a))} omhoog">${I('arrowUp')}</button>
         <button class="nb" data-act="down" data-id="${a.id}" ${i < n - 1 ? '' : 'disabled style="opacity:.25"'} aria-label="${esc(label(a))} omlaag">${I('arrowDown')}</button></div>`;
-      return `<button class="cell ind ${a.excluded ? 'dim' : ''}" data-act="edit" data-id="${a.id}">${txt}${chev()}</button>`;
+      return `<button class="cell ind" data-act="edit" data-id="${a.id}">${txt}${chev()}</button>`;
     }).join('')), editing ? 'Verplaats met de pijlen. Grote verschuivingen: open het adres en kies "Plek in de route".' : 'Tik op een adres om het te wijzigen.');
+  }
+  // Weggehaalde adressen (en adressen die vóór v3.29.2 uitgesloten waren): niet meer in de route, wel in de geschiedenis
+  if (removed.length) {
+    h += `<section class="sec"><button class="sec-h tog ${ui.showRemoved ? 'open' : ''}" data-act="toggleremoved" aria-expanded="${!!ui.showRemoved}">Weggehaald <span class="stat">${removed.length}</span>${I('chevR', 'sm')}</button>`;
+    if (ui.showRemoved) h += grp(removed.map(a => `<div class="cell"><span class="tx"><span class="tt">${esc(label(a))}</span>${a.name ? `<span class="st one">${esc(a.name)}</span>` : ''}</span>
+      <button class="nb" data-act="restoreaddr" data-id="${a.id}">Terugzetten</button></div>`).join('')) + '<p class="sec-f">Verkochte eieren blijven in de voorraad en de geschiedenis. Terugzetten zet het adres achteraan de route.</p>';
+    h += '</section>';
   }
   return h + '</main>' + tabs('route');
 }
 
 // Een reeks adressen kiezen: tik op het eerste en het laatste adres, alles ertussen hoort erbij
 function selRange(){
-  const s = ui.sel || {}, i = db.addresses.findIndex(a => a.id === s.from);
+  const s = ui.sel || {}, all = activeAddrs(), i = all.findIndex(a => a.id === s.from);
   if (i < 0) return [];
-  const j = s.to ? db.addresses.findIndex(a => a.id === s.to) : i;
+  const j = s.to ? all.findIndex(a => a.id === s.to) : i;
   const lo = Math.min(i, j < 0 ? i : j), hi = Math.max(i, j < 0 ? i : j);
-  return db.addresses.slice(lo, hi + 1);
+  return all.slice(lo, hi + 1);
 }
 function vRouteSelect(){
   const list = selRange(), ids = new Set(list.map(a => a.id)), s = ui.sel;
   let h = navBar({ left: '<button class="nb" data-act="selcancel">Annuleer</button>', title: list.length ? plural(list.length, 'adres', 'adressen') : 'Kies een reeks' }) + '<main>';
   const hint = !s.from ? 'Tik op het <b>eerste</b> adres van de reeks.' : !s.to ? `Tik nu op het <b>laatste</b> adres. Begint bij ${esc(label(list[0]))}.` : `Van ${esc(label(list[0]))} t/m ${esc(label(list[list.length - 1]))}. Tik opnieuw om een nieuwe reeks te kiezen.`;
-  h += sec('', grp(db.addresses.map((a, i) => {
+  h += sec('', grp(activeAddrs().map((a, i) => {
     const meta = [];
     if (a.prefDays && a.prefDays.length) meta.push(a.prefDays.slice().sort(byMon).map(d => DSH[d]).join('/'));
     if (freqOf(a) > 1) meta.push(`om de ${freqOf(a)} wkn`);
-    if (a.excluded) meta.unshift('<span class="badge red">uitgesloten</span>');
     const on = ids.has(a.id);
     return `<button class="cell ind ${on ? 'sel' : ''}" data-act="selrow" data-id="${a.id}" aria-pressed="${on}"><span class="no">${i + 1}</span><span class="tx"><span class="tt">${esc(label(a))}</span>${meta.length ? `<span class="st one">${meta.join(' · ')}</span>` : ''}</span><span class="selm">${on ? I('check') : ''}</span></button>`;
   }).join('')));
@@ -1892,6 +2356,17 @@ function sheetRange(){
   h += sec('Frequentie', grp(`<div class="cell stack">${freqSeg(r.freq).replace(/data-act="freq"/g, 'data-act="rangefreq"')}</div>`), r.freq == null ? 'Niet gekozen: de frequentie blijft per adres zoals hij is.' : '');
   const n = rangeTargets(list, r).length;
   h += `<div class="sec"><button class="btn big" data-act="rangeapply" ${n ? '' : 'disabled style="opacity:.4"'}>${n ? `Pas toe op ${plural(n, 'adres', 'adressen')}` : 'Niets te wijzigen'}</button></div>`;
+  return h + '</div>';
+}
+// Adres weghalen: uit de route, de ronde en de planning. Bezoeken blijven, dus de voorraad verandert niet.
+function sheetRemove(){
+  const a = byId(ui.id);
+  if (!a) { ui.sheet = null; return ''; }
+  const sold = sum(visitsOf(a.id).filter(DEC), v => v.eggs || 0), personal = !!(a.name || a.email);
+  let h = `<div class="sheet-h"><button class="nb" data-act="closesheet">Annuleer</button><div class="nav-t">Weghalen</div><div class="nav-r"></div></div><div class="sheet-c">`;
+  h += sec('', grp(`<div class="cell"><span class="tx"><span class="tt">${esc(label(a))} weghalen?</span><span class="st">${sold ? `De ${sold} eieren die hier verkocht zijn, blijven in de voorraad en de geschiedenis.` : 'Het adres gaat uit de ronde, de route en de planning.'} Terugzetten kan later, onderaan Route bij Weggehaald.</span></span></div>`
+    + (personal ? `<div class="cell"><span class="tx"><span class="tt">Naam en e-mail ook wissen</span><span class="st">Kan niet terug.</span></span>${toggleBtn(ui.removeWipe, 'removewipe', '', 'Naam en e-mail ook wissen')}</div>` : '')));
+  h += `<div class="sec"><button class="btn big danger" data-act="removego">Weghalen</button></div>`;
   return h + '</div>';
 }
 // Welke adressen in de reeks echt veranderen
@@ -1917,8 +2392,8 @@ function prefToggles(act, cur){
 function vEdit(){
   const isNew = !ui.id, a = isNew ? (ui.draft ||= { street: '', number: '', name: '', email: '', freq: 1, note: '', prefDays: [], pos: db.addresses.length + 1 }) : byId(ui.id);
   if (!a) { ui.view = 'route'; return vRoute(); }
-  const idx = isNew ? (a.pos || db.addresses.length + 1) : db.addresses.indexOf(a) + 1;
-  const max = db.addresses.length + (isNew ? 1 : 0);
+  const act = activeAddrs(), idx = isNew ? (a.pos || act.length + 1) : act.indexOf(a) + 1;
+  const max = act.length + (isNew ? 1 : 0);
   const streets = [...new Set(db.addresses.map(x => x.street))];
   let h = navBar({ left: backBtn('editback', ui.from === 'house' ? 'Terug' : 'Route'), title: isNew ? 'Nieuw adres' : 'Adres', right: isNew ? '<button class="nb bold" data-act="addone">Voeg toe</button>' : '<button class="nb bold" data-act="editback">Gereed</button>' }) + '<main>';
   h += sec('Adres', grp(`<label class="cell field"><span class="fl">Straat</span><input type="text" data-field="street" list="streets" value="${esc(a.street)}" autocomplete="off" placeholder="Dorpsstraat"></label>
@@ -1929,14 +2404,15 @@ function vEdit(){
   h += sec('Vaste notitie', grp(`<div class="cell"><textarea class="ta" data-field="note" placeholder="bijv. achterdeur gebruiken, hond">${esc(a.note)}</textarea></div>`));
   h += sec('Frequentie', grp(`<div class="cell stack">${freqSeg(freqOf(a))}</div>`), 'Hoe vaak dit adres eieren krijgt. Een uitzondering spreek je per bezoek af bij "Volgende keer".');
   h += sec('Voorkeursdag', grp(`<div class="cell stack">${prefToggles('prefday', a.prefDays)}</div>`), (a.prefDays || []).length ? 'Lukt het die dag niet, dan schuift het adres door naar de volgende loopdag.' : 'Geen voorkeur: staat op elke loopdag tot het die week gedaan is.');
-  h += sec('', grp(`<label class="cell field"><span class="fl">Plek in route</span><input type="number" data-field="pos" value="${idx}" min="1" max="${max}" inputmode="numeric"></label>`));
-  if (!isNew) h += sec('', grp(`<div class="cell"><span class="ico" style="background:var(--red)">${I('x')}</span><span class="tx"><span class="tt">Uitsluiten</span><span class="st">${a.excluded ? 'Komt niet meer in de ronde' : 'Komt niet meer langs'}</span></span>${toggleBtn(a.excluded, 'toggleexcl', '', 'Uitsluiten')}</div>`), 'Later weer aan te zetten; de geschiedenis blijft bewaard.');
+  if (!a.excluded) h += sec('', grp(`<label class="cell field"><span class="fl">Plek in route</span><input type="number" data-field="pos" value="${idx}" min="1" max="${max}" inputmode="numeric"></label>`));
   if (isNew) h += `<div class="sec"><button class="btn big" data-act="addone">Voeg toe</button><p class="sec-f">Daarna blijft de straat staan, zodat je meteen het volgende nummer kunt invoeren.</p></div>`;
   else {
     const vs = visitsOf(a.id).slice().reverse();
     h += sec('Geschiedenis', grp(vs.length ? vs.slice(0, 30).map(x => `<div class="cell"><span class="tx"><span class="tt">${esc(fmtShort(x.date))}${pd(x.date).getFullYear() !== new Date().getFullYear() ? ' ' + pd(x.date).getFullYear() : ''}</span>${x.note ? `<span class="st">${esc(x.note)}</span>` : ''}</span>
       <span class="tr">${x.status === 'nothome' ? 'niet thuis' : (x.status === 'none' ? 'geen' : x.eggs + ' eieren') + (x.nextDate ? ` → ${x.nextEggs ?? 0}` : '')}</span></div>`).join('') : '<div class="cell"><span class="st">Nog geen bezoeken.</span></div>'));
-    h += sec('', grp('<button class="cell red center" data-act="delete">Adres verwijderen</button>'), 'Verwijderen haalt ook de geschiedenis weg.');
+    h += a.excluded
+      ? sec('', grp('<button class="cell tint center" data-act="restoreaddr">Terugzetten</button>'), 'Weggehaald: staat niet in de route. Terugzetten zet het adres achteraan de route.')
+      : sec('', grp('<button class="cell red center" data-act="removeaddr">Weghalen</button>'), 'Het adres gaat uit de ronde, de route en de planning. Verkochte eieren blijven in de voorraad en de geschiedenis.');
   }
   return h + '</main>';
 }
@@ -2082,6 +2558,7 @@ function syncBadge(){
 const app = document.getElementById('app');
 const DEPTH = { home: 0, order: 0, route: 0, settings: 0, login: 0, onboard: 0, house: 1, edit: 2, bulk: 1, team: 1 };
 function render(){
+  _snKey = null;
   if (CLOUD) {
     // Inloggen en een gezin kiezen gebeurt in de hub.
     if (!S.session || S.session.expired || !S.team) { location.replace('../?login'); return; }
@@ -2118,7 +2595,7 @@ function go(view, extra){
 function onScroll(){ const n = document.getElementById('nav'); if (n) n.classList.toggle('scrolled', window.scrollY > 4); }
 window.addEventListener('scroll', onScroll, { passive: true });
 
-const SHEETS = { next: sheetNext, stock: sheetStock, range: sheetRange };
+const SHEETS = { next: sheetNext, stock: sheetStock, range: sheetRange, remove: sheetRemove, del: sheetDel, count: sheetCount, adj: sheetAdj, why: sheetWhy, stocknote: sheetStockNote };
 function renderSheet(){
   const host = document.getElementById('sheet');
   const html = ui.sheet && SHEETS[ui.sheet] ? SHEETS[ui.sheet]() : '';
@@ -2135,8 +2612,10 @@ function openSheet(name){ ui.sheet = name; renderSheet(); }
 function closeSheet(){
   if (ui.sheet === 'stock') {
     const e = stockEvents().find(x => x.id === ui.stockId);
-    if (e && (isWafelEv(e) ? (e.kind === 'wafelin' ? e.delivered == null : e.counted == null) : isBoxEv(e) ? e.box6 == null && e.box10 == null : e.kind === 'count' ? e.counted == null : e.kind === 'adjust' ? !e.qty : isEmptyDelivery(e))) { db.stock = db.stock.filter(x => x !== e); save(true); }
+    if (e && isEmptyEv(e)) { db.stock = db.stock.filter(x => x !== e); save(true); }
   }
+  if (ui.sheet === 'stocknote' && ui.stock330) { ui.stock330.seen = true; saveUi(); }
+  ui.dd = ui.cd = ui.ad = null;
   ui.sheet = null; renderSheet(); render();
 }
 
@@ -2168,6 +2647,7 @@ function setVisit(patch, id, quiet){
   const ag = lastDecisive(visitsOf(a.id), D);
   let v = db.visits.find(x => x.addressId === id && x.date === D);
   if (!v) { v = { id: `${a.id}_${D}`, addressId: a.id, date: D, status: 'sold', eggs: 0, nextDate: null, nextEggs: null, nextManual: false, note: '', wafels: 0, wafelsNext: null }; db.visits.push(v); }
+  const hadSale = DEC(v) && v.eggs > 0; // al verkoop ingevoerd: bewerken, dan geen nieuw tijdstip
   // stroopwafels die al gekozen waren voordat het bezoek genoteerd werd
   const dk = `${id}_${D}`, dr = ui.wafelDraft && ui.wafelDraft[dk];
   if (dr) { Object.assign(v, dr); delete ui.wafelDraft[dk]; saveUi(); }
@@ -2181,6 +2661,8 @@ function setVisit(patch, id, quiet){
     if (!v.nextManual) v.nextEggs = v.eggs > 0 ? v.eggs : agEggs(ag);
     if (v.nextEggs == null) v.nextEggs = 0;
   }
+  // moment van de eerste invoer van de verkoop (voor de voorraad); nooit overschrijven, ook niet bij bewerken
+  if (!hadSale && DEC(v) && v.eggs > 0 && !v.soldAt) v.soldAt = new Date().toISOString();
   save(quiet);
   if (!quiet) render();
   return v;
@@ -2221,11 +2703,19 @@ function step(dir){
   else if (dir > 0) { const p = plan(ui.date); go('home'); toast(p.shown.every(x => x.today) ? 'Einde van de route. Alles gedaan!' : 'Einde van de route. Er staan nog open adressen.'); }
   else toast('Dit is het eerste adres.');
 }
+// Adressen in de route (weggehaalde adressen tellen niet mee voor de plek)
+const activeAddrs = () => db.addresses.filter(a => !a.excluded);
+// Plek pos (1, 2, …) in de route → index in de hele lijst zonder adres a: vóór het adres dat nu op die plek staat
+function routeSlot(pos, a){
+  const rest = db.addresses.filter(x => x !== a), others = rest.filter(x => !x.excluded);
+  pos = Math.max(1, Math.min(others.length + 1, pos | 0));
+  return pos <= others.length ? rest.indexOf(others[pos - 1]) : rest.length;
+}
 function moveTo(a, pos){
   const from = db.addresses.indexOf(a);
-  pos = Math.max(1, Math.min(db.addresses.length, pos | 0)) - 1;
-  if (from < 0 || from === pos) return;
-  db.addresses.splice(from, 1); db.addresses.splice(pos, 0, a);
+  if (from < 0) return;
+  const to = routeSlot(pos, a);
+  db.addresses.splice(from, 1); db.addresses.splice(to, 0, a);
 }
 const toggleIn = (arr, x) => arr.includes(x) ? arr.filter(y => y !== x) : [...arr, x];
 // "Zoals afgesproken" in een stroopwafelweek: de afgesproken pakjes gaan mee, tenzij er al iets gekozen is
@@ -2253,8 +2743,6 @@ document.addEventListener('click', e => {
     case 'togglehist': ui.showHist = !ui.showHist; saveUi(); render(); break;
     case 'togglecalc': ui.showCalc = !ui.showCalc; saveUi(); render(); break;
     case 'togglesupply': ui.showSupply = !ui.showSupply; saveUi(); render(); break;
-    case 'showallstock': ui.showAllStock = true; render(); break;
-    case 'toggleledger': ui.showLedger = !ui.showLedger; render(); break;
     case 'toggleboxes': ui.showBoxes = !ui.showBoxes; saveUi(); render(); break;
     case 'togglewafels': ui.showWafels = !ui.showWafels; saveUi(); render(); break;
     case 'togglewafelhist': ui.showWafelHist = !ui.showWafelHist; saveUi(); render(); break;
@@ -2290,62 +2778,71 @@ document.addEventListener('click', e => {
     }
     case 'stocknew': {
       const kind = el.dataset.kind, T = todayStr();
-      if (kind === 'delivery' && !el.dataset.force) {
-        const open = [...overdueDeliveries(T), ...incoming(T)];
-        if (open.length) {
-          actionSheet({ title: 'Er staat al een levering', message: open.map(e => `${fmtLong(e.date)}: ${incomingQty(e)} ${e.delivered != null ? 'geleverd' : 'besteld'}`).join(' · '),
-            actions: [...open.slice(0, 3).map(e => ({ label: `Open levering ${fmtShort(e.date)}`, value: e.id })), { label: 'Toch een nieuwe levering', value: 'new' }] }).then(r => {
-            if (!r) return;
-            if (r === 'new') { const b = document.createElement('button'); b.dataset.act = 'stocknew'; b.dataset.kind = 'delivery'; b.dataset.force = '1'; b.style.display = 'none'; document.body.appendChild(b); b.click(); b.remove(); return; }
-            ui.stockId = r; openSheet('stock');
-          });
-          break;
-        }
-      }
+      if (kind === 'delivery') { openDel(null); break; }
+      if (kind === 'count') { openCount(null); break; }
+      if (kind === 'adjust') { openAdj(null); break; }
       const e = { id: uid(), date: T, kind, ordered: null, delivered: null, broken: 0, counted: null, box6: null, box10: null, note: '' };
-      // telling: vóór de ronde als er vandaag nog niets verkocht is of er vandaag een levering binnenkwam
-      if (kind === 'count') e.moment = !(salesByDate(T, T).get(T) > 0) || stockEvents().some(x => x.kind === 'delivery' && x.date === T && x.delivered != null) ? 'start' : 'end';
-      if (kind === 'adjust') { e.qty = null; ui.adjNeg = true; }
       db.stock.push(e); save(true); ui.stockId = e.id; openSheet('stock');
-      setTimeout(() => { const f = document.querySelector(isBoxEv(e) ? '[data-field=st_box6]' : (kind === 'count' || kind === 'wafelcount') ? '[data-field=st_counted]' : kind === 'adjust' ? '[data-field=st_qty]' : '[data-field=st_delivered]'); if (f) f.focus(); }, 400);
+      setTimeout(() => { const f = document.querySelector(isBoxEv(e) ? '[data-field=st_box6]' : kind === 'wafelcount' ? '[data-field=st_counted]' : '[data-field=st_delivered]'); if (f) f.focus(); }, 400);
       break;
     }
-    case 'stockorder': {
-      const sp = supplyPlan();
-      const e = { id: uid(), date: sp.delivery, kind: 'delivery', ordered: sp.advice, delivered: null, broken: 0, counted: null, note: '' };
-      db.stock.push(e); save(); ui.stockId = e.id; openSheet('stock'); render();
-      if (sp.overdue) setTimeout(() => { const f = document.querySelector('[data-field=st_ordered]'); if (f) { f.focus(); f.select(); } }, 400);
-      else toast(`Bestelling vastgelegd: ${sp.advice} voor ${fmtShort(sp.delivery)}`);
+    case 'stockorder': { const sp = supplyPlan(); openDel(null, null, { mode: 'ordered', date: sp.delivery, ordered: sp.advice || null }); break; }
+    case 'stockreceive': openDel(el.dataset.id, 'in'); break;
+    case 'stockedit': {
+      const e = stockById(el.dataset.id); if (!e) break;
+      if (e.kind === 'delivery') openDel(e.id); else if (e.kind === 'count') openCount(e.id); else if (e.kind === 'adjust') openAdj(e.id);
+      else { ui.stockId = e.id; openSheet('stock'); }
       break;
     }
-    case 'stockreceive': {
-      const e = stockEvents().find(x => x.id === el.dataset.id); if (!e) break;
-      if (e.delivered == null) { e.delivered = e.ordered ?? null; save(); }
-      ui.stockId = e.id; openSheet('stock'); render();
+    case 'stockwhy': openSheet('why'); break;
+    case 'histgo': ui.sheet = null; renderSheet(); if (ui.view !== 'order') go('order'); setTimeout(() => { const x = document.getElementById('hist'); if (x) x.scrollIntoView(); }, 450); break;
+    case 'histf': ui.histF = el.dataset.f; saveUi(); render(); break;
+    case 'histall': ui.histAll = true; render(); break;
+    case 'stocknoteok': if (ui.stock330) { ui.stock330.seen = true; saveUi(); } if (ui.sheet === 'stocknote') { ui.sheet = null; renderSheet(); } render(); break;
+    case 'delin': quickDel(el.dataset.id, 'in'); break;
+    case 'delother': quickDel(el.dataset.id, 'other'); break;
+    case 'delmissed': quickDel(el.dataset.id, 'missed'); break;
+    case 'dupok': {
+      const list = stockEvents().filter(e => liveDel(e) && e.date === el.dataset.d);
+      list.forEach(e => { e.dupOk = true; }); save(); render(); toast(`Klopt: ${list.length} leveringen op ${fmtShort(el.dataset.d)}`); break;
+    }
+    case 'dupopen': {
+      const list = stockEvents().filter(e => liveDel(e) && e.date === el.dataset.d);
+      actionSheet({ title: `Leveringen op ${fmtShort(el.dataset.d)}`, message: 'Kies welke je wilt bekijken. Weg ermee: kies Verwijder levering.',
+        actions: list.map(e => ({ label: `${delNet(e)} · ${delTitle(e)}${whoName(e.by) ? ` · ${whoName(e.by)}` : ''}`, value: e.id })) }).then(id => { if (id) openDel(id); });
       break;
     }
-    case 'stockedit': ui.stockId = el.dataset.id; openSheet('stock'); break;
-    case 'stcountfix': {
-      const c = stockEvents().find(x => x.id === el.dataset.id), d = c && (stockAt(c.date) || { diffs: {} }).diffs[c.id];
-      if (!d) break;
-      c.counted = d.have; save(); renderSheet(); render(); toast(`Telling aangepast naar ${d.have}`); break;
+    case 'ddmode': {
+      const d = ui.dd; if (!d) break; d.mode = el.dataset.m; d.answer = null;
+      if (d.mode === 'in' && d.delivered == null) d.delivered = d.ordered;
+      renderSheet(); break;
     }
-    case 'stmoment': { const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break; e.moment = el.dataset.m === 'start' ? 'start' : 'end'; save(); renderSheet(); render(); break; }
-    case 'stsign': {
-      const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break;
-      ui.adjNeg = el.dataset.neg === '1'; if (e.qty) e.qty = (ui.adjNeg ? -1 : 1) * Math.abs(e.qty);
-      save(); renderSheet(); render(); break;
+    case 'ddans': if (ui.dd) { ui.dd.answer = el.dataset.v; renderSheet(); } break;
+    case 'ddsave': saveDel(); break;
+    case 'dddel': {
+      const e = ui.dd && stockById(ui.dd.id); if (!e) break;
+      confirmSheet('Levering verwijderen?', 'De voorraad en het advies worden opnieuw berekend.', 'Verwijder', true).then(ok => {
+        if (!ok) return; db.stock = db.stock.filter(x => x !== e); save(); ui.dd = null; ui.sheet = null; renderSheet(); render();
+      });
+      break;
     }
-    case 'streason': { const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break; e.note = e.note === el.dataset.r ? '' : el.dataset.r; save(); renderSheet(); break; }
-    case 'stockall': {
-      const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break;
-      e.delivered = e.ordered; if (e.date > todayStr()) e.date = todayStr(); save(); renderSheet(); render();
-      setTimeout(() => { const f = document.querySelector('[data-field=st_broken]'); if (f) f.focus(); }, 300);
+    case 'cdwhen': if (ui.cd) { ui.cd.choice = el.dataset.v; ui.cd.answer = null; ui.cd.now = new Date().toISOString(); renderSheet(); } break;
+    case 'cdans': if (ui.cd) { ui.cd.answer = el.dataset.v; renderSheet(); } break;
+    case 'cdmissed': if (ui.cd) { ui.cd.missed = [...new Set([...ui.cd.missed, el.dataset.id])]; renderSheet(); } break;
+    case 'cdsave': saveCount(); break;
+    case 'adsign': if (ui.ad) { ui.ad.neg = el.dataset.neg === '1'; if (!(ui.ad.neg ? ADJ_OUT : ADJ_IN).includes(ui.ad.reason)) ui.ad.reason = ''; renderSheet(); } break;
+    case 'adreason': if (ui.ad) { ui.ad.reason = ui.ad.reason === el.dataset.r ? '' : el.dataset.r; renderSheet(); } break;
+    case 'adsave': saveAdj(); break;
+    case 'stockdel2': {
+      const e = stockById(el.dataset.id); if (!e) break;
+      confirmSheet('Verwijderen?', 'De voorraad en het advies worden opnieuw berekend.', 'Verwijder', true).then(ok => {
+        if (!ok) return; db.stock = db.stock.filter(x => x !== e); save(); ui.cd = ui.ad = null; ui.sheet = null; renderSheet(); render();
+      });
       break;
     }
     case 'stockdel': {
       const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break;
-      confirmSheet('Verwijderen?', isBoxEv(e) ? 'De doosjesvoorraad wordt opnieuw berekend.' : isWafelEv(e) ? 'De voorraad stroopwafels wordt opnieuw berekend.' : 'De voorraad en het advies worden opnieuw berekend.', 'Verwijder', true).then(ok => {
+      confirmSheet('Verwijderen?', isBoxEv(e) ? 'De doosjesvoorraad wordt opnieuw berekend.' : 'De voorraad stroopwafels wordt opnieuw berekend.', 'Verwijder', true).then(ok => {
         if (!ok) return; db.stock = db.stock.filter(x => x !== e); save(); ui.sheet = null; renderSheet(); render();
       });
       break;
@@ -2446,7 +2943,27 @@ document.addEventListener('click', e => {
       toast(`${plural(targets.length, 'adres', 'adressen')}: ${what}${moved.length ? ` · ${moved.length}× volgende keer verschoven` : ''}`, 'Ongedaan', () => { for (const x of snap) { x.a.prefDays = x.prefDays; x.a.freq = x.freq; } for (const m of moved) { m.v.nextDate = m.old; m.v.ts = Date.now(); } save(); render(); });
       break;
     }
-    case 'toggleexcl': { const a = byId(ui.id); a.excluded = !a.excluded; save(); render(); if (a.excluded) toast(`${label(a)} uitgesloten`, 'Ongedaan', () => { a.excluded = false; save(); render(); }); break; }
+    case 'removeaddr': ui.removeWipe = false; openSheet('remove'); break;
+    case 'removewipe': ui.removeWipe = !ui.removeWipe; renderSheet(); break;
+    case 'removego': {
+      // Weghalen = uit de route, nooit echt verwijderen: bezoeken (en dus de verkochte eieren) blijven bewaard
+      const a = byId(ui.id); if (!a) break;
+      const wipe = !!ui.removeWipe && !!(a.name || a.email);
+      a.excluded = true;
+      if (wipe) { a.name = ''; a.email = ''; }
+      ui.sheet = null; ui.removeWipe = false; renderSheet(); save(); go('route');
+      if (wipe) toast(`${label(a)} weggehaald`);
+      else toast(`${label(a)} weggehaald`, 'Ongedaan', () => { a.excluded = false; save(); render(); });
+      break;
+    }
+    case 'restoreaddr': {
+      const a = byId(el.dataset.id || ui.id); if (!a) break;
+      // achteraan de route, na de andere adressen
+      a.excluded = false; db.addresses.splice(db.addresses.indexOf(a), 1); db.addresses.push(a);
+      save(); render(); toast(`${label(a)} staat weer in de route`);
+      break;
+    }
+    case 'toggleremoved': ui.showRemoved = !ui.showRemoved; saveUi(); render(); break;
     case 'prefday': {
       const d = +el.dataset.d;
       if (!ui.id) { ui.draft.prefDays = toggleIn(ui.draft.prefDays || [], d); saveUi(); render(); break; }
@@ -2473,25 +2990,15 @@ document.addEventListener('click', e => {
       const d = ui.draft;
       if (!d || !d.street.trim()) { toast('Vul in elk geval de straat in.', null, null, 'err'); break; }
       const a = { id: uid(), street: d.street.trim(), number: d.number.trim(), name: d.name.trim(), email: (d.email || '').trim(), freq: freqOf(d), note: d.note.trim(), prefDays: d.prefDays || [], excluded: false };
-      const pos = Math.max(1, Math.min(db.addresses.length + 1, d.pos || db.addresses.length + 1));
-      db.addresses.splice(pos - 1, 0, a); save();
+      const pos = Math.max(1, Math.min(activeAddrs().length + 1, d.pos || activeAddrs().length + 1));
+      db.addresses.splice(routeSlot(pos, a), 0, a); save();
       ui.draft = { street: a.street, number: '', name: '', email: '', freq: a.freq, note: '', prefDays: a.prefDays.slice(), pos: pos + 1 };
       saveUi(); render(); toast(`${label(a)} toegevoegd op plek ${pos}`);
       const n = app.querySelector('[data-field=number]'); if (n) n.focus();
       break;
     }
-    case 'delete': {
-      const a = byId(ui.id);
-      confirmSheet(`${label(a)} verwijderen?`, 'Ook alle geschiedenis van dit adres verdwijnt. Dit kan niet ongedaan worden gemaakt.', 'Verwijder adres', true).then(ok => {
-        if (!ok) return;
-        db.addresses.splice(db.addresses.indexOf(a), 1);
-        db.visits = db.visits.filter(v => v.addressId !== a.id);
-        save(); go('route');
-      });
-      break;
-    }
     case 'up': case 'down': {
-      const a = byId(el.dataset.id), i = db.addresses.indexOf(a);
+      const a = byId(el.dataset.id), i = activeAddrs().indexOf(a);
       moveTo(a, i + 1 + (act === 'up' ? -1 : 1)); save(true); render();
       break;
     }
@@ -2596,14 +3103,23 @@ function onField(e){
     return;
   }
   if (f === 'nextDate') { if (e.type === 'change' && el.value) { setVisit({ nextDate: el.value }, null, true); renderAfterTap(); } return; }
+  // voorraad-sheets (v3.30): concept bijwerken; alleen de berekende delen opnieuw tekenen, zodat het veld focus houdt
+  const draft = f.startsWith('dd_') ? ui.dd : f.startsWith('cd_') ? ui.cd : f.startsWith('ad_') ? ui.ad : null;
+  if (draft) {
+    const k = f.slice(3);
+    if (k === 'note') { draft.note = el.value; return; }
+    if (k === 'date') { if (e.type === 'change' && el.value) { draft.date = el.value; draft.answer = null; renderSheet(); } return; }
+    draft[k] = el.value === '' ? null : Math.max(0, Math.round(+el.value));
+    if (k === 'broken' && draft.broken == null) draft.broken = 0;
+    liveSheet(); return;
+  }
   if (f.startsWith('st_')) {
     const se = stockEvents().find(x => x.id === ui.stockId); if (!se) return;
     const k = f.slice(3);
     if (k === 'note') { se.note = el.value; clearTimeout(noteTimer); noteTimer = setTimeout(() => save(true), 400); return; }
     if (e.type !== 'change') return; // getallen en datum pas opslaan bij het verlaten van het veld
     if (k === 'date') { if (!el.value) return; se.date = el.value; }
-    else if (k === 'qty') { const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se.qty = n == null ? null : (se.qty != null ? (se.qty < 0 ? -1 : 1) : (ui.adjNeg !== false ? -1 : 1)) * n; }
-    else { const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se[k] = k === 'broken' ? (n || 0) : n; }
+    else { const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se[k] = n; }
     save(); renderAfterTap();
     return;
   }
@@ -2636,11 +3152,6 @@ function onField(e){
   if (f === 'absenceScript') {
     if (e.type !== 'change') return;
     db.settings.absenceScript = el.value.trim() === DEFAULT_SCRIPT ? '' : el.value.trim(); save(); return;
-  }
-  if (f === 'order') {
-    if (e.type !== 'change') return;
-    if (el.value === '') delete db.orders[ui.ow]; else db.orders[ui.ow] = Math.max(0, Math.round(+el.value));
-    save(); renderAfterTap(); return;
   }
   if (ui.view === 'edit') {
     const isNew = !ui.id, a = isNew ? ui.draft : byId(ui.id);
@@ -2747,6 +3258,7 @@ ui.sheet = null;
 { const qv = new URLSearchParams(location.search).get('v'); if (qv && ['home', 'order', 'route', 'settings'].includes(qv)) { ui.view = qv; history.replaceState(null, '', location.pathname); } }
 render();
 syncNow();
+setTimeout(() => { stockUpdateNote().catch(() => {}); }, CLOUD && S.team ? 4000 : 600); // eenmalig na de update naar v3.30
 </script>
 </body>
 </html>

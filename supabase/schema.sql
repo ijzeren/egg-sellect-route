@@ -212,6 +212,33 @@ end $$;
 drop trigger if exists team_row on public.teams;
 create trigger team_row before insert or update on public.teams for each row execute function public.team_row();
 
+-- Voorraad (v3.29.2): vaste tijdstippen. Leeg = oud gedrag (volgorde van vóór v3.29.2).
+-- visits.sold_at: eerste invoer van de verkoop. stock_events.at: telling/correctie: moment; levering: kwam na de telling.
+-- stock_events.dup_ok: "Klopt, dit zijn er twee" bij twee leveringen op één dag. Alles additief; oude apps sturen het niet.
+alter table public.visits       add column if not exists sold_at timestamptz;
+alter table public.stock_events add column if not exists at timestamptz;
+alter table public.stock_events add column if not exists dup_ok boolean not null default false;
+
+-- Tijden begrenzen op de serverklok (telefoonklok kan voorlopen); sold_at wordt nooit overschreven.
+-- Naam begint met t: draait na sync_row (zelfde tijdstip, alfabetisch), die oudere wijzigingen al heeft weggegooid.
+create or replace function public.times_guard() returns trigger
+language plpgsql as $$
+begin
+  if tg_table_name = 'visits' then
+    if tg_op = 'UPDATE' then
+      if old.sold_at is not null then new.sold_at := old.sold_at; end if;
+    end if;
+    if new.sold_at > clock_timestamp() + interval '10 minutes' then new.sold_at := clock_timestamp(); end if;
+  elsif new.at > clock_timestamp() + interval '10 minutes' then
+    new.at := clock_timestamp(); -- alleen een telefoonklok die ver voorloopt; kleine afwijking houdt de volgorde telling/levering
+  end if;
+  return new;
+end $$;
+drop trigger if exists times_guard on public.visits;
+create trigger times_guard before insert or update on public.visits for each row execute function public.times_guard();
+drop trigger if exists times_guard on public.stock_events;
+create trigger times_guard before insert or update on public.stock_events for each row execute function public.times_guard();
+
 -- ---------- wie mag wat (row level security) ----------
 create or replace function public.is_member(t uuid) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -341,7 +368,7 @@ create policy push_own on public.push_subscriptions for all
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 
 -- Samenvatting die de app na elke synchronisatie bijwerkt, zodat de server meldingen met getallen kan sturen
--- zonder de route-logica te kopiëren. key = 'day:2026-11-24' of 'week:2026-11-23'.
+-- zonder de route-logica te kopiëren. key = 'day:2026-11-24', 'order:2026-12-23' (besteladvies per leverdag, v3.30) of 'week:2026-11-23' (oud).
 create table if not exists public.team_digest (
   team_id uuid not null references public.teams(id) on delete cascade,
   key text not null,

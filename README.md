@@ -49,6 +49,7 @@ Engels, schermteksten in het Nederlands.
 | `shared/kb.js` | kennisbank: handleidingen (Hulp → Kennisbank); bron voor de Assistent |
 | `scripts/runner.mjs`, `docs/runner.md` | de Assistent: geplande Claude-routine die open vragen beantwoordt |
 | `eggs/index.html` | Egg-sellent (schermen, logica, opslag, synchronisatie) |
+| `scripts/voorraad-vergelijk.mjs` | Egg-sellent: voorraad oud tegen nieuw per gezin per dag op een lokale kopie van productie, plus de poort vóór de eenvoudige voorraad (R2). Oude berekening bevroren in `scripts/lib/stock-old.mjs` (ook gebruikt voor de eenmalige melding "Was X, nu Y"), nieuwe in `scripts/lib/stock-new.mjs` (letterlijk gelijk aan de app) |
 | `training/` | Training: `app.js` (schermen, speler, sync), `program.js` (planning, testbaar), `programs.js` (lijst), `voice.js` (stem tijdens een les), `sports/pilates/` (`guide.js` uitleg, `figures.js` + `rig.js` figuurtjes; bekijken in `tools/figures.html`), `sports/biocircuit/` |
 | `recipes/` | Gerechten: `app.js` (schermen, opslaan), `recipe.js` (omrekenen, bereidingsschema, sterren; testbaar) |
 | `scripts/recipe-scores.mjs`, `docs/recipe-scores.md` | de Assistent: geplande routine die gerechten een gezondheidsscore geeft |
