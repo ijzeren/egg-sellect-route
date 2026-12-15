@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeStockAt } from './lib/stock-old.mjs';
 
 // Datum waarop v3.29.2 (R1) in productie kwam. Pas aan (of geef --r1) als de push op een andere dag was.
-export const R1_DATE = '2026-12-14';
+export const R1_DATE = '2026-12-15';
 export const GATE_DAYS = 14;
 // Nieuwe berekening (R2): scripts/lib/stock-new.mjs met
 //   export function makeStockNow({ stock, visits, from }) → (T) => ({ stock, diffs: { [countId]: { diff } } }) | null
