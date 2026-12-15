@@ -262,16 +262,13 @@ test('levering na een telling invoeren (scherm 8): Ja 604, Nee 1264', () => {
   assert.equal(NEW([pre, c, N.deliveryAnswer(dl, q, 'nee')], sales)(T).stock, 1264);
 });
 
-test('stock_from: vast (650 op 9, 10 en 11 dec), alleen schrijven als leeg, zonder from geen stille terugval', () => {
+test('stock_from: vast (650 op 9, 10 en 11 dec), één vaste datum, zonder from geen stille terugval', () => {
   const d1 = { id: 'd1', date: '2026-12-02', kind: 'delivery', ordered: 600, delivered: 600 }, ord = { id: 'd2', date: '2026-12-09', kind: 'delivery', ordered: 600, delivered: null };
   const sales = [{ id: 's', date: '2026-12-03', eggs: 550, status: 'sold' }];
   assert.deepEqual(['2026-12-09', '2026-12-10', '2026-12-11'].map(T => NEW([d1, ord], sales, '2026-12-07')(T).stock), [650, 650, 650]);
   assert.throws(() => makeStockNow({ stock: [], visits: [] }));
-  assert.equal(N.keepStockFrom({ stock_from: '2026-12-21' }, { walkStart: 1 }).stock_from, '2026-12-21', 'verouderde kopie haalt hem niet weg');
-  assert.equal(N.keepStockFrom({ stock_from: '2026-12-21' }, { stock_from: '2026-12-21', x: 1 }).x, 1);
-  assert.equal(N.keepStockFrom({}, { walkStart: 1 }).stock_from, undefined);
   assert.match(N.STOCK_FROM_DEFAULT, /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(grab('ensureStockFrom'), /eggApp\(\)\.stock_from\) return/, 'alleen schrijven als hij leeg is');
+  assert.match(html, /const stockFrom = \(\) => STOCK_FROM_DEFAULT;/, 'één vaste datum, niet per telefoon');
 });
 
 test('groot verschil: 100 of meer, of 30 én 25 %', () => {
@@ -337,10 +334,10 @@ test('verwachting rekent met de echte verkoop zodra er een week met afspraken is
   assert.match(grab('orderAdvice'), /teamRatioOf\(r\)/, 'weekverwachting gebruikt dezelfde regel');
 });
 
-test('push: één betekenis voor het advies (order:<leverdag>), geen week: meer uit de app', () => {
+test('push: één betekenis voor het advies (order:<leverdag>); week: alleen zonder voorraad', () => {
   const pd = grab('pushDigest');
   assert.match(pd, /'order:' \+ sp\.delivery/);
-  assert.ok(!/'week:'/.test(pd));
+  assert.match(pd, /\} else \{[^\n]*\n[^\n]*'week:' \+ W/, 'week: alleen in de tak zonder voorraad');
   const fn = readFileSync(new URL('../supabase/functions/push/index.ts', import.meta.url), 'utf8');
   assert.match(fn, /order:/); assert.match(fn, /week:\$\{next\}/, 'oude telefoons: week: blijft leesbaar');
   assert.match(fn, /Vandaag eieren bestellen\. Open de app voor het advies\./);

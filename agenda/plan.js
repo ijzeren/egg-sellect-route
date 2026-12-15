@@ -155,8 +155,10 @@ export const trainingDayState = (it, d, now) => (it && it.ext && it.ext.state &&
 
 // Levering eieren: dezelfde namen als in Egg-sellent (v3.30). besteld (vóór de leverdag) · nog niet bevestigd (op of na de
 // leverdag, niemand koos nog) · binnen (met wat erbij kwam) · niet gekomen (0 geleverd bij een bestelling).
-export function deliveryLabel(e, now = today()) {
-  if (e.delivered == null) return (e.ordered || 0) > 0 ? { status: e.date <= now ? 'nog niet bevestigd' : 'besteld', notes: `${e.ordered} besteld` } : null;
+// Een open bestelling met een leverdag vóór EGG_STOCK_FROM telt in Egg-sellent niet mee (vraag op Planning): "nog open".
+export const EGG_STOCK_FROM = '2026-12-21'; // gelijk aan STOCK_FROM_DEFAULT in eggs/index.html (test bewaakt dat)
+export function deliveryLabel(e, now = today(), from = EGG_STOCK_FROM) {
+  if (e.delivered == null) return (e.ordered || 0) > 0 ? { status: e.date > now ? 'besteld' : e.date < from ? 'nog open' : 'nog niet bevestigd', notes: `${e.ordered} besteld` } : null;
   if (e.delivered === 0 && (e.ordered || 0) > 0) return { status: 'niet gekomen', notes: `${e.ordered} besteld` };
   const broken = Math.min(e.broken || 0, e.delivered), n = e.delivered - broken;
   return { status: 'binnen', notes: `${n} erbij${broken ? ` (${broken} kapot)` : ''}` };

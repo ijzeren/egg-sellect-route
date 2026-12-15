@@ -388,20 +388,19 @@ Doe dit **vóór** je v3.30.0 pusht:
 2. **Datum**: zet `STOCK_FROM_DEFAULT` in `eggs/index.html` én in `scripts/lib/stock-new.mjs` (zelfde blok tussen
    `>>> stock-now` en `<<< stock-now`; `npm test` controleert dat ze gelijk zijn) op **de datum van deze push**. Nu staat er
    `'2026-12-21'` als tijdelijke datum. Bestellingen met een leverdag vóór die datum die nooit bevestigd zijn, tellen niet
-   mee (die vraagt de app op Planning: is hij gekomen?). De eerste beheerder die v3.30.0 opent, zet die datum als
-   `stock_from` in de instellingen van Egg-sellent van het gezin (`team_apps.settings`), alleen als die nog leeg is, en
-   nooit later dan een bestaande datum. Zet ook de datum van de release note in `shared/releases.js` goed.
+   mee (die vraagt de app op Planning: is hij gekomen?). Het is één vaste datum in de code, voor alle gezinnen en
+   telefoons gelijk (geen instelling die een telefoon met oude instellingen kan wissen). Zet ook de datum van de release note in `shared/releases.js` goed.
 3. **Functie `push` opnieuw uitrollen**:
    `npx supabase functions deploy push --project-ref istqegonfkfrkyddfajd --no-verify-jwt`.
    Nieuw: de besteldag-melding leest het advies uit `team_digest` met sleutel `order:<leverdag>` (één betekenis:
-   advies voor die leverdag, met `orderDate`, `advice`, `stock`, `computedAt`). Telefoons op v3.30.0 schrijven geen
-   `week:`-rijen meer. Staat er voor een gezin nog geen `order:`-rij (alleen oude telefoons), dan leest de functie de
+   advies voor die leverdag, met `orderDate`, `advice`, `stock`, `computedAt`). Telefoons op v3.30.0 schrijven alleen nog
+   `week:`-rijen voor gezinnen zonder voorraad. Staat er voor een gezin nog geen `order:`-rij (alleen oude telefoons), dan leest de functie de
    oude `week:<maandag>`-rij zoals vroeger. Is het advies ouder dan 24 uur of voor een andere besteldag, dan stuurt hij
    "Vandaag eieren bestellen. Open de app voor het advies." zonder getal.
 4. Push naar `main`. Telefoons halen de voorraad één keer helemaal opnieuw op (`full330`, voor wie wat deed).
 
 **Terug:** `git revert` van de commit is genoeg. De gegevens blijven bruikbaar voor v3.29.2: er is niets aan tabellen
-veranderd; `stock_from` in de instellingen en `dup_ok`/`at` worden door de oude app genegeerd, en `order:`-rijen in
+veranderd; `dup_ok`/`at` worden door de oude app genegeerd, en `order:`-rijen in
 `team_digest` ook. De nieuwe `push`-functie mag blijven staan (leest `week:` als er geen `order:` is); terug naar de oude:
 de vorige versie van `supabase/functions/push/index.ts` opnieuw uitrollen.
 
@@ -415,7 +414,7 @@ rekent nog precies zoals v3.29.1 (voorbereiding op de eenvoudige voorraad, R2).
 2. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
    Nieuw: `visits.sold_at` (eerste invoer van de verkoop), `stock_events.at` (moment van een correctie; later ook tellingen),
    `stock_events.dup_ok` (standaard `false`) en de trigger `times_guard` op `visits` en `stock_events`: een eerste `sold_at`
-   wordt nooit overschreven, en `sold_at`/`at` kunnen niet later zijn dan de serverklok. De trigger draait na `sync_row`
+   wordt nooit overschreven, en `sold_at`/`at` kunnen niet meer dan 10 minuten later zijn dan de serverklok (dan wordt het de servertijd; kleine klokverschillen laten de volgorde van telling en levering intact). De trigger draait na `sync_row`
    (alfabetisch), dus een oudere wijziging van een telefoon die offline was, wordt nog steeds genegeerd.
    Controle: `select count(*) from visits where sold_at is not null;` → 0 en
    `select tgname from pg_trigger where tgname = 'times_guard';` → 2 rijen.

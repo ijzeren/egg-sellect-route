@@ -586,12 +586,14 @@ async function pushDigest(){
     rows.push({ key: 'day:' + d, payload: { open: open.length, eggs: sum(open, x => x.exp || 0), absent: isAbsent(d) } });
   }
   // Besteladvies: één betekenis, dezelfde als Planning → Bestellen. Sleutel order:<leverdag>; de push-functie gebruikt hem
-  // alleen op de besteldag zelf en als hij minder dan 24 uur oud is. (Het oude week:<maandag> schrijft deze versie niet meer.)
+  // alleen op de besteldag zelf en als hij minder dan 24 uur oud is. Zonder voorraad blijft week:<maandag> de verwachte weekverkoop.
   let order = null;
   if (stockEvents().some(e => e.kind === 'delivery' || e.kind === 'count')) {
     const sp = supplyPlan();
     order = { key: 'order:' + sp.delivery, payload: { delivery: sp.delivery, orderDate: sp.orderDate, advice: sp.advice, stock: sp.stock } };
     rows.push(order);
+  } else { // zonder voorraad: zoals vroeger de verwachte weekverkoop (week:<maandag>)
+    for (const k of [0, 1]) { const W = addDays(weekStart(T), 7 * k); rows.push({ key: 'week:' + W, payload: { week: isoWeek(W), advice: orderAdvice(W).adviceMain } }); }
   }
   const h = hash(JSON.stringify(rows) + T); // minstens één keer per dag opnieuw, zodat computedAt vers blijft
   if (S.digestHash === h + S.team.id) return;
@@ -630,7 +632,6 @@ async function syncNow(){
   try {
     await push(); await pull(); if (pendingCount()) await push();
     syncErr = null; S.lastSync = new Date().toISOString();
-    ensureStockFrom();
     pushDigest().catch(() => {});
     if (S.push && S.push.team !== S.team.id) pushPrefs({}).catch(() => {});
   } catch (e) { syncErr = e; console.warn('sync', e); }
@@ -812,7 +813,7 @@ const feat = id => !globalThis.ThuisFeatures || ThuisFeatures.on(eggApp(), 'eggs
 const walkerIds = () => { const w = eggApp().walkers; return Array.isArray(w) && w.length ? w : (S.members || []).filter(m => m.eggs).map(m => m.user_id); };
 async function eggAppSave(patch){
   if (!CLOUD || !S.team) return;
-  const before = eggApp(), next = keepStockFrom(before, { ...before, ...patch });
+  const before = eggApp(), next = { ...before, ...patch };
   // niet meteen hertekenen als er een veld open is (bijv. het tijdwiel): dan sluit de iPhone de keuze
   S.eggApp = { ...(S.eggApp || {}), settings: next }; S.eggAppPending = true; saveS(); safeRender();
   try {
@@ -821,13 +822,6 @@ async function eggAppSave(patch){
     S.eggApp = { ...(S.eggApp || {}), settings: before }; safeRender();
     toast(navigator.onLine ? 'Opslaan mislukt: ' + e.message : 'Geen verbinding. Probeer het straks opnieuw.', null, null, 'err');
   } finally { S.eggAppPending = false; saveS(); }
-}
-// stock_from (v3.30): vanaf welke leverdag een bestelling al meetelt in de voorraad. Eén keer vastgelegd door een
-// beheerder (de vaste releasedatum, of vandaag als die nog niet bereikt is), daarna nooit meer veranderd.
-function ensureStockFrom(){
-  if (!CLOUD || !S.team || !famAdmin() || !S.eggApp || S.eggAppPending || eggApp().stock_from) return;
-  const T = todayStr();
-  eggAppSave({ stock_from: STOCK_FROM_DEFAULT <= T ? STOCK_FROM_DEFAULT : T });
 }
 /* ---------- afrekenen met SumUp (persoonlijk, op deze telefoon) ---------- */
 // Egg-sellent opent alleen de SumUp-app; prijs en artikelen staan in SumUp zelf.
@@ -1149,12 +1143,9 @@ function backdateNotice({ stock, visits, from, T, delivery }){
   if (delivery.date < r0.start && r1.stock < r0.stock) return { type: 'warn', before: r0.stock, after: r1.stock };
   return { type: null };
 }
-// stock_from: alleen schrijven als hij nog leeg is, nooit naar voren. Een telefoon met een verouderde kopie van de
-// instellingen haalt hem niet weg.
-const keepStockFrom = (before = {}, next = {}) => next.stock_from || !before.stock_from ? next : { ...next, stock_from: before.stock_from };
 // <<< stock-now
-// Voorraad van dit gezin (stock_from uit team_apps.settings, anders de vaste datum van de release).
-const stockFrom = () => eggApp().stock_from || STOCK_FROM_DEFAULT;
+// Vanaf welke leverdag een bestelling al meetelt: één vaste datum (releasedatum) voor alle gezinnen en telefoons.
+const stockFrom = () => STOCK_FROM_DEFAULT;
 let _snKey = null, _snVal = null;
 function stockNow(T){
   T = T || todayStr();
@@ -2048,7 +2039,7 @@ async function stockUpdateNote(){
     for (const id of st.openList) { const e = stockById(id); if (!e) continue; reasons.push({ n: delNet(e), t: `De levering van ${fmtShort(e.date)} telt al mee. Nog niet bevestigd: bevestig hem op de kaart.` }); rest -= delNet(e); }
     if (rest) reasons.push({ n: rest, t: was == null ? 'Je eerste telling telt nu mee, ook als die vóór de eerste levering lag.' : 'Verkoop en tellingen staan nu op volgorde van het moment waarop ze zijn ingevoerd (bijv. een telling vóór de eerste levering, of twee tellingen op één dag).' });
   }
-  ui.stock330 = { done: true, seen: was === now, was: was ?? 0, now: now ?? 0, reasons, date: T };
+  ui.stock330 = { done: true, seen: false, was: was ?? 0, now: now ?? 0, reasons, date: T };
   saveUi();
   if (was !== now && !ui.sheet && ['order', 'home'].includes(ui.view)) openSheet('stocknote'); else if (ui.view === 'order') render();
 }

@@ -20,7 +20,7 @@ export const RELEASES = [
       { app: 'eggs', text: 'Bestellen: het advies is voor de eerste vaste leverdag na je laatste levering of bestelling, naar boven afgerond. Zo rekenen we laat elke stap zien.', kb: 'eggs-besteladvies' },
       { app: 'eggs', text: 'Geschiedenis per dag, met filters: leveringen, tellingen, eraf/erbij en verkoop. Voorraad per dag en Marge per levering zijn weg; bij een levering zie je nu hoeveel er over was.', kb: 'eggs-voorraad' },
       { app: 'eggs', text: 'Na de update zie je één keer hoeveel de voorraad was en hoeveel hij nu is, en waarom. Jullie gegevens veranderen niet.', kb: 'eggs-voorraad' },
-      { app: 'agenda', text: 'Leveringen eieren in de agenda heten nu: besteld, nog niet bevestigd, binnen of niet gekomen.' },
+      { app: 'agenda', text: 'Leveringen eieren in de agenda heten nu: besteld, nog niet bevestigd, binnen of niet gekomen. Een oude bestelling van vóór de update die nooit is bevestigd, heet "nog open".' },
     ],
   },
   {

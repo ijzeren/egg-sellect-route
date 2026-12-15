@@ -228,9 +228,9 @@ begin
     if tg_op = 'UPDATE' then
       if old.sold_at is not null then new.sold_at := old.sold_at; end if;
     end if;
-    if new.sold_at is not null then new.sold_at := least(new.sold_at, clock_timestamp()); end if;
-  elsif new.at is not null then
-    new.at := least(new.at, clock_timestamp());
+    if new.sold_at > clock_timestamp() + interval '10 minutes' then new.sold_at := clock_timestamp(); end if;
+  elsif new.at > clock_timestamp() + interval '10 minutes' then
+    new.at := clock_timestamp(); -- alleen een telefoonklok die ver voorloopt; kleine afwijking houdt de volgorde telling/levering
   end if;
   return new;
 end $$;

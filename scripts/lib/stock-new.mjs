@@ -134,10 +134,7 @@ function backdateNotice({ stock, visits, from, T, delivery }){
   if (delivery.date < r0.start && r1.stock < r0.stock) return { type: 'warn', before: r0.stock, after: r1.stock };
   return { type: null };
 }
-// stock_from: alleen schrijven als hij nog leeg is, nooit naar voren. Een telefoon met een verouderde kopie van de
-// instellingen haalt hem niet weg.
-const keepStockFrom = (before = {}, next = {}) => next.stock_from || !before.stock_from ? next : { ...next, stock_from: before.stock_from };
 // <<< stock-now
 
-export { STOCK_FROM_DEFAULT, makeStockNow, stockDups, adviceDay, adviceCalc, bigDiff, countPlan, deliveryQuestion, deliveryAnswer, backdateNotice, keepStockFrom,
+export { STOCK_FROM_DEFAULT, makeStockNow, stockDups, adviceDay, adviceCalc, bigDiff, countPlan, deliveryQuestion, deliveryAnswer, backdateNotice,
   validAt, delState, delNet, inChain, liveDel, saleMs, addDays, dow };
