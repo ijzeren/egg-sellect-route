@@ -248,3 +248,8 @@ test('laatst gespeelde spel bovenaan', () => {
   assert.equal(R.recentFirst(GAMES, [one('agricola', { A: {} })])[0].id, 'agricola');
   assert.equal(R.recentFirst(GAMES, [])[0].id, GAMES[0].id);
 });
+
+test('Wingspan en Vogelvrij: telling aan het eind', () => {
+  assert.deepEqual(sums(one('wingspan', { A: { birds: '40', bonus: '7', goals: '12', eggs: '15', food: '3', tucked: '4' }, B: { birds: '50' } })), { A: 81, B: 50 });
+  assert.deepEqual(sums(one('vogelvrij', { A: { board: '62', goal: '8', flock: true, creatures: '2', fountain: '9', plaza: '3' }, B: { board: '70', creatures: '1' } })), { A: 98, B: 73 });
+});

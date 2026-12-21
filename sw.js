@@ -1,7 +1,7 @@
 // Service worker van de familie-app (hub + alle apps eronder): offline werken en updates.
 // BIJ ELKE UPDATE: verhoog VERSION (en APP_VERSION in eggs/index.html als Egg-sellent verandert).
 // Nieuw bestand toegevoegd? Zet het in ASSETS, anders werkt het niet offline.
-const VERSION = '3.33.0';
+const VERSION = '3.34.0';
 const CACHE = 'familie-' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './icon-180.png', './icon-192.png', './icon-512.png',
@@ -19,7 +19,7 @@ const ASSETS = [
   './wishlist/', './wishlist/index.html', './wishlist/wishlist.css', './wishlist/app.js', './wishlist/plan.js',
   './packing/', './packing/index.html', './packing/packing.css', './packing/app.js', './packing/plan.js',
   './scores/', './scores/index.html', './scores/scores.css', './scores/app.js', './scores/plan.js', './scores/games/index.js', './scores/games/swapybara.js', './scores/games/yahtzee.js', './scores/games/bokkenschieten.js', './scores/games/quick.js', './scores/games/tally.js',
-  './scores/games/catan.js', './scores/games/dominion.js', './scores/games/eldorado.js', './scores/games/carcassonne.js', './scores/games/frankszoo.js', './scores/games/agricola.js', './scores/games/machiavelli.js',
+  './scores/games/catan.js', './scores/games/dominion.js', './scores/games/eldorado.js', './scores/games/carcassonne.js', './scores/games/frankszoo.js', './scores/games/agricola.js', './scores/games/machiavelli.js', './scores/games/wingspan.js', './scores/games/vogelvrij.js',
 ];
 
 self.addEventListener('install', (e) => {

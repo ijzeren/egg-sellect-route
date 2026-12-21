@@ -10,6 +10,12 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.34.0', date: '2026-12-21', title: 'Wingspan en Vogelvrij in Spelscores',
+    notes: [
+      { app: 'scores', text: 'Nieuw: Wingspan en Vogelvrij. Vul na de laatste ronde per speler in wat die heeft; de app telt de punten.', kb: 'spelscores' },
+    ],
+  },
+  {
     version: '3.33.0', date: '2026-12-21', title: 'Zeven spellen erbij in Spelscores',
     notes: [
       { app: 'scores', text: 'Nieuw: Catan, Dominion, El Dorado, Carcassonne, Agricola en Machiavelli. Vul aan het eind per speler in wat die heeft; de app telt de punten.', kb: 'spelscores' },

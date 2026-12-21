@@ -1,4 +1,4 @@
-// Bouwdoos voor spellen die je één keer telt, aan het eind (Catan, Dominion, El Dorado, Carcassonne, Agricola, Machiavelli).
+// Bouwdoos voor spellen die je één keer telt, aan het eind (Catan, Dominion, El Dorado, Carcassonne, Agricola, …).
 // tally({ id, name, icon, minPlayers, maxPlayers, rules, fields, … }) geeft een spelmodule van kind 'rounds' met single: true.
 //   fields: [{ key, label, hint, group, each | table | flag }] — per speler in te vullen
 //     each: 3                → punten per stuk

@@ -25,8 +25,10 @@ import carcassonne from './carcassonne.js';
 import frankszoo from './frankszoo.js';
 import agricola from './agricola.js';
 import machiavelli from './machiavelli.js';
+import wingspan from './wingspan.js';
+import vogelvrij from './vogelvrij.js';
 import quick from './quick.js';
 
-export const GAMES = [swapybara, yahtzee, bokkenschieten, catan, dominion, eldorado, carcassonne, frankszoo, agricola, machiavelli];
+export const GAMES = [swapybara, yahtzee, bokkenschieten, catan, dominion, eldorado, carcassonne, frankszoo, agricola, machiavelli, wingspan, vogelvrij];
 export const QUICK = quick;
 export const gameOf = id => id === quick.id ? quick : GAMES.find(g => g.id === id);
