@@ -23,7 +23,7 @@ git fetch -q origin main || stop "Ophalen van GitHub mislukt."
 MAIN=$(git rev-parse FETCH_HEAD)
 git fetch -q origin "$BRANCH" || stop "Ophalen van GitHub mislukt."
 NEW=$(git rev-parse FETCH_HEAD)
-REF=$(git show "$NEW:config.js" | sed -nE 's#.*https://([a-z0-9]+)\.supabase\.co.*#\1#p' | sed -n 1p)
+REF=$(git show "$NEW:config.js" | sed -nE "s#^ *supabaseUrl: 'https://([a-z0-9]+)\.supabase\.co.*#\1#p" | sed -n 1p)
 [ -n "$REF" ] || stop "Productieproject niet gevonden in config.js."
 git merge-base --is-ancestor "$MAIN" "$NEW" || stop "main heeft wijzigingen die de branch niet heeft. Vraag Claude om de branch bij te werken."
 
