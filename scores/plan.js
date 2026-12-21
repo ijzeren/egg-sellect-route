@@ -1,12 +1,11 @@
 // Spelscores — rekenwerk dat voor elk spel geldt (testbaar met node --test, zie tests/scores.test.mjs).
 // De puntentelling van een spel zelf staat in games/<id>.js.
-import { gameOf } from './games/index.js';
+import { GAMES, gameOf } from './games/index.js';
 
 const alive = m => !m.deleted && gameOf(m.game);
 const byDate = (a, b) => String(b.played_on).localeCompare(String(a.played_on)) || String(b.created_at).localeCompare(String(a.created_at));
 export const active = ms => (ms || []).filter(m => alive(m) && !m.finished_at).sort(byDate);
 export const finished = ms => (ms || []).filter(m => alive(m) && m.finished_at).sort(byDate);
-export const isDone = m => m.rounds.length >= gameOf(m.game).rounds;
 export const winners = m => gameOf(m.game).standing(m).filter(x => x.place === 1).map(x => x.player);
 
 // Dezelfde speler in verschillende potjes: gezinslid op account, gast op naam.
@@ -32,7 +31,7 @@ export const fmtAvg = n => (Math.round(n * 10) / 10).toLocaleString('nl-NL');
 
 export function tileStatus(ms) {
   const a = active(ms)[0], f = finished(ms);
-  if (a) return { line: `${gameOf(a.game).name}: ronde ${Math.min(a.rounds.length + 1, gameOf(a.game).rounds)}`, sub: 'Nog bezig', today: true };
-  if (!f.length) return { line: 'Wie wint er vanavond?', sub: 'Begin met Swapybara' };
-  return { line: `${winners(f[0]).map(p => p.name).join(' en ')} won ${gameOf(f[0].game).name}`, sub: `${f.length} ${f.length === 1 ? 'potje' : 'potjes'} gespeeld` };
+  if (a) return { line: `${gameOf(a.game).name}: nog bezig`, sub: gameOf(a.game).progress(a), today: true };
+  if (!f.length) return { line: 'Wie wint er vanavond?', sub: GAMES.map(g => g.name).join(' of ') };
+  return { line: `${winners(f[0]).map(p => p.name).join(' en ')} ${winners(f[0]).length > 1 ? 'wonnen' : 'won'} ${gameOf(f[0].game).name}`, sub: `${f.length} ${f.length === 1 ? 'potje' : 'potjes'} gespeeld` };
 }

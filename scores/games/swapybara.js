@@ -31,6 +31,7 @@ export function scoreRounds(match) {
 
 export default {
   id: 'swapybara',
+  kind: 'rounds',
   name: 'Swapybara',
   icon: '🦫',
   minPlayers: 4,
@@ -52,6 +53,8 @@ export default {
     list.forEach((x, i) => { const q = list[i - 1]; x.place = q && q.total === x.total && q.tie === x.tie ? q.place : i + 1; });
     return list;
   },
+  done: match => match.rounds.length >= ROUNDS,
+  progress: match => `Ronde ${Math.min(match.rounds.length + 1, ROUNDS)} van ${ROUNDS}`,
   // Cellen voor de tabel: per ronde per speler { text, note }
   table: match => scoreRounds(match).map(r => Object.fromEntries(Object.entries(r).map(([id, c]) => [id, { text: String(c.points), note: c.twist ? `kaart ${c.card}` : '' }]))),
   // Een ronde invullen

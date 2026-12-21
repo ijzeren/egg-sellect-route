@@ -226,7 +226,7 @@ export const APPS = [
     name: 'Spelscores',
     route: 'scores/',
     icon: '🎲',
-    about: 'Scores bijhouden bij spelletjes, met de telling van het spel zelf. Nu met Swapybara.',
+    about: 'Scores bijhouden bij spelletjes, met de telling van het spel zelf. Nu met Swapybara en Yahtzee.',
     status({ account, storage }) {
       const d = account && account.teamId ? storage.get('scores', `${account.teamId}:data`) : null;
       return scoreTile((d && d.matches) || []);

@@ -16,7 +16,7 @@ De huis-gezinsapp (voorheen "familie-app"). De apps van het gezin onder één ic
 | `/lending/` | **Uitlenen** — wat het gezin uitleent of leent (en doorleent), met af en toe een herinnering; afvinken als het terug is, met historie |
 | `/wishlist/` | **Verlanglijstje** — wat ieder wil hebben voor verjaardag of kerst; de anderen kunnen "Ik koop dit" kiezen zonder dat de eigenaar het ziet |
 | `/packing/` | **Paklijsten** — paklijsten en checklists, gedeeld met het gezin of alleen voor jezelf |
-| `/scores/` | **Spelscores** — scores per spel met de eigen puntentelling; nu Swapybara |
+| `/scores/` | **Spelscores** — scores per spel met de eigen puntentelling; nu Swapybara en Yahtzee |
 
 Een gezin (in de database een *team*) heeft meerdere gebruikers met een rol (beheerder, lid, kind); aansluiten gaat
 met een code. Per gezin staan apps aan of uit, per lid regel je toegang en rol in een app. Inloggen, gezin, leden,
@@ -65,7 +65,7 @@ Engels, schermteksten in het Nederlands.
 | `shared/shell.js`, `shared/shell.css` | gedeelde schil voor kleine apps (kopbalk, meldingen onderin, "bezig"-slot, controle of de app aan staat); gebruikt door Verlanglijstje, Paklijsten en Spelscores |
 | `wishlist/` | Verlanglijstje: `app.js` (schermen, opslaan), `plan.js` (lijsten, prijs, link, delen; testbaar) |
 | `packing/` | Paklijsten: `app.js` (schermen, afvinken), `plan.js` (kopjes, voortgang, invoer splitsen, voorbeeldlijsten; testbaar) |
-| `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` met puntentelling, testbaar) |
+| `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` per ronde, `yahtzee.js` met een scorekaart; testbaar) |
 | `sw.js` | offline werken en updates voor alles; **verhoog `VERSION` bij elke wijziging** en zet nieuwe bestanden in `ASSETS` |
 | `config.js` | koppeling met Supabase (leeg = alleen op deze telefoon) |
 | `manifest.webmanifest`, `icon-*.png` | naam en icoon op het beginscherm |

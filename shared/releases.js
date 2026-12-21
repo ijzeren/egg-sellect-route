@@ -10,6 +10,13 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.31.0', date: '2026-12-21', title: 'Yahtzee in Spelscores',
+    notes: [
+      { app: 'scores', text: 'Nieuw: Yahtzee. Ieder heeft een eigen scorekaart. Tik op een vakje en kies de punten; de app telt op en rekent de bonus van 35 en extra Yahtzee’s mee.', kb: 'spelscores' },
+      { app: 'scores', text: 'Invullen kan op één telefoon, of ieder op de eigen telefoon.', kb: 'spelscores' },
+    ],
+  },
+  {
     version: '3.30.1', date: '2026-12-21', title: 'Swapybara vanaf 4 spelers',
     notes: [
       { app: 'scores', text: 'Swapybara begin je nu met 4 tot 8 spelers. Met 3 spelers kan niet meer.', kb: 'spelscores' },

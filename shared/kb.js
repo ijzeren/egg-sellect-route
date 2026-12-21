@@ -636,9 +636,9 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
   },
   {
-    slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara bijhouden', updated: '2026-12-21', version: '3.30.0',
-    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. We beginnen met <b>Swapybara</b>. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
-<h3>Een potje spelen</h3>
+    slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara en Yahtzee', updated: '2026-12-21', version: '3.31.0',
+    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b> en <b>Yahtzee</b>. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Een potje Swapybara</h3>
 <ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen: 4 tot 8 spelers. Een gast voeg je toe met <b>Andere naam</b>.</li>
 <li>Tik na elke ronde op <b>Ronde invullen</b> en kies per speler de kaart waarmee die eindigt.</li>
 <li>Na drie rondes zie je wie er wint. Met <b>Nog een potje</b> begin je opnieuw met dezelfde spelers.</li></ol>
@@ -649,8 +649,16 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <li>Wie met de 0 eindigt, ruilt eerst met iemand naar keuze. Vul de kaarten in na die ruil.</li>
 <li>Gelijk? Dan wint de hoogste kaart in de laatste ronde.</li></ul>
 <p>Tussen de rondes zie je waar je op moet letten, bijvoorbeeld wie het fiche van de 6 heeft.</p>
+<h3>Een potje Yahtzee</h3>
+<ol><li>Tik bij <b>Nieuw potje</b> op Yahtzee en kies wie er meedoen: 2 tot 10 spelers.</li>
+<li>Bovenaan staan de spelers met hun totaal. De app laat de scorekaart zien van wie aan de beurt is.</li>
+<li>Tik op een vakje en kies de punten. Past er niets? Kies ergens 0. Daarna is de volgende speler aan de beurt.</li></ol>
+<ul><li>De bonus van 35 komt er vanzelf bij, vanaf 63 punten in het bovenste deel.</li>
+<li>Heb je 50 bij Yahtzee en gooi je er nog een? Tik op <b>＋</b> bij <b>Extra Yahtzee</b> voor 100 punten, en vul daarnaast een ander vakje in.</li>
+<li>Vult ieder op de eigen telefoon in? Open daar hetzelfde potje, kies je eigen naam en zet <b>Door naar de volgende speler</b> uit.</li>
+<li>Foutje? Tik op <b>Ongedaan</b>, of tik later op het vakje en kies andere punten.</li></ul>
 <h3>Foutje of stand</h3>
-<p>Een ronde verkeerd ingevuld? Tik in de tabel op <b>R1</b>, <b>R2</b> of <b>R3</b> en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
+<p>Een ronde van Swapybara verkeerd ingevuld? Tik in de tabel op <b>R1</b>, <b>R2</b> of <b>R3</b> en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
   },
 ];
 

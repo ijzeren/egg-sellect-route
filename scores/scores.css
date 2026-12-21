@@ -17,3 +17,13 @@ body{--tint:var(--green)}
 .win .big{font-size:2.6rem;line-height:1.2}
 .rules{padding-left:20px;margin:0;line-height:1.45}
 .rules li{margin:4px 0}
+/* Scorekaart (Yahtzee) */
+.pts{flex:none;min-width:2.4rem;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.box .line{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:28px}
+.opts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.opts button{min-height:44px;border-radius:8px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
+.opts button[aria-pressed=true]{background:var(--tint);color:var(--on-tint)}
+.step{display:flex;gap:8px;flex:none}
+.step button{width:44px;height:36px;border-radius:9px;background:var(--fill);color:var(--tint);font-size:1.2rem;font-weight:600}
+.step button:disabled{opacity:.4}
+.chip b{margin-left:4px}
