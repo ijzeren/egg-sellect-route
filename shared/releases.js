@@ -10,6 +10,16 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.32.0', date: '2026-12-21', title: 'Familiestand, losse uitslagen en Bokken Schieten',
+    notes: [
+      { app: 'scores', text: 'Nieuw: Familiestand, over alle spellen samen. Je krijgt 1 punt voor meedoen en 1 punt voor elke speler die je verslaat.', kb: 'familiestand' },
+      { app: 'scores', text: 'Een gezinsbeheerder kan kinderen een factor geven, bijvoorbeeld × 1,5. Zo maken ze ook kans in de familiestand.', kb: 'familiestand' },
+      { app: 'scores', text: 'Nieuw: Losse uitslag. Leg van elk spel snel vast wie er won: tik de spelers aan in volgorde.', kb: 'familiestand' },
+      { app: 'scores', text: 'De stand per spel staat nu in een lijst. Tik op een spel voor de stand en alle potjes, ook bij losse uitslagen.', kb: 'familiestand' },
+      { app: 'scores', text: 'Nieuw spel: Bokken Schieten. Vul de limiet en de geiten in; de app ziet wie erboven zit.', kb: 'spelscores' },
+    ],
+  },
+  {
     version: '3.31.0', date: '2026-12-21', title: 'Yahtzee in Spelscores',
     notes: [
       { app: 'scores', text: 'Nieuw: Yahtzee. Ieder heeft een eigen scorekaart. Tik op een vakje en kies de punten; de app telt op en rekent de bonus van 35 en extra Yahtzee’s mee.', kb: 'spelscores' },

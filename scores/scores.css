@@ -27,3 +27,12 @@ body{--tint:var(--green)}
 .step button{width:44px;height:36px;border-radius:9px;background:var(--fill);color:var(--tint);font-size:1.2rem;font-weight:600}
 .step button:disabled{opacity:.4}
 .chip b{margin-left:4px}
+/* Familiestand, losse uitslag en Bokken Schieten */
+.board.fam tr>:first-child{width:46%}
+.board.many th,.board.many td{padding:10px 1px;font-size:.88rem}
+.board.many tr>:first-child{width:30%;padding-left:10px}
+.board.many small{font-size:.6rem}
+.numin{width:3.4rem;min-height:40px;flex:none;border:0;border-radius:8px;background:var(--fill);text-align:center;font-weight:600;font-size:1.06rem;font-variant-numeric:tabular-nums}
+span.numin{background:none}
+.cell .chip{flex:none;min-height:36px;padding:6px 10px;font-size:.82rem}
+.factor{border:0;background:var(--fill);border-radius:8px;min-height:36px;padding:4px 8px;flex:none}

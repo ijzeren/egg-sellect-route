@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import G, { scoreRounds } from '../scores/games/swapybara.js';
 import Y, { totals } from '../scores/games/yahtzee.js';
+import B from '../scores/games/bokkenschieten.js';
+import Q from '../scores/games/quick.js';
 import { GAMES } from '../scores/games/index.js';
 import * as R from '../scores/plan.js';
 
@@ -107,4 +109,69 @@ test('Yahtzee: klaar als alles vol is, gelijk is samen gewonnen, kaart van een a
   assert.match(R.tileStatus([{ ...x, finished_at: 'x' }]).line, /^A en B wonnen Yahtzee$/);
   assert.equal(R.ranking([{ ...x, finished_at: 'x' }], 'yahtzee').length, 2);
   assert.equal(R.ranking([{ ...x, finished_at: 'x' }], 'swapybara').length, 0, 'stand per spel');
+});
+
+const b = (rounds, o = {}) => ({ id: 'b', game: 'bokkenschieten', played_on: '2026-12-21', created_at: '2026-12-21', finished_at: 'x', deleted: false, players, rounds, ...o });
+const br = (limit, goats, none = {}, first = '') => ({ limit: String(limit), first, goats, none });
+
+test('Bokken Schieten: boven de limiet is 0, precies de limiet is goed', () => {
+  const x = b([br(20, { A: '20', B: '21', C: '7', D: '3' })]);
+  assert.deepEqual(B.standing(x).map(s => [s.player.id, s.total, s.place]), [['A', 20, 1], ['C', 7, 2], ['D', 3, 3], ['B', 0, 4]]);
+});
+
+test('Bokken Schieten: geen slag geeft het getal bij de houten geit, maar niet bij één ronde', () => {
+  const r = br(10, { A: '12', B: '3', C: '2' }, { D: true }, 8);
+  assert.deepEqual(R.winners(b([r])).map(p => p.id), ['B']);
+  const two = B.standing(b([r, br(10, { A: '1', B: '1', C: '1', D: '1' })]));
+  assert.deepEqual([two[0].player.id, two[0].total], ['D', 9]);
+});
+
+test('Bokken Schieten: iedereen erboven = niemand wint, gelijk = samen', () => {
+  const none = b([br(4, { A: '9', B: '9', C: '9', D: '9' })]);
+  assert.deepEqual(R.winners(none), []); assert.match(R.tileStatus([none]).line, /^Niemand won/);
+  assert.equal(R.winners(b([br(20, { A: '9', B: '9', C: '1', D: '2' })])).length, 2);
+});
+
+test('Bokken Schieten: controle van wat er is ingevuld', () => {
+  const g = { A: '1', B: '2', C: '3', D: '4' };
+  assert.equal(B.check(b([]), br(12, g)), '');
+  assert.match(B.check(b([]), br('', g)), /limiet/); assert.match(B.check(b([]), br(33, g)), /limiet/);
+  assert.match(B.check(b([]), br(12, { ...g, B: '' })), /B/); assert.match(B.check(b([]), br(12, { ...g, B: '0' })), /B/);
+  assert.match(B.check(b([]), br(12, g, { D: true })), /houten geit/); assert.equal(B.check(b([]), br(12, g, { D: true }, 3)), '');
+  assert.match(B.check(b([]), br(12, {}, { A: true, B: true, C: true, D: true }, 3)), /Iemand/);
+});
+
+const quick = (title, order, o = {}) => ({ id: title, game: 'quick', played_on: '2026-12-21', created_at: '2026-12-21', finished_at: 'x', deleted: false, ...Q.build(title, order), ...o });
+const P1 = { name: 'Ouder', user_id: 'uo' }, P2 = { name: 'Kind', user_id: null }, P3 = { name: 'Gast', user_id: null };
+
+test('losse uitslag: volgorde, gelijk, en terug om te wijzigen', () => {
+  const x = quick(' Uno ', [{ player: P1 }, { player: P2, tie: true }, { player: P3 }]);
+  assert.deepEqual(Q.standing(x).map(s => [s.player.name, s.place]), [['Ouder', 1], ['Kind', 1], ['Gast', 3]]);
+  assert.equal(R.gameName(x), 'Uno');
+  assert.deepEqual(Q.order(x).map(o => o.tie), [false, true, false]);
+  assert.deepEqual(R.titles([x, quick('uno', [{ player: P1 }, { player: P2 }])]).slice(0, 2), ['Uno', 'Swapybara']);
+});
+
+test('familiestand: meedoen plus verslagen spelers, keer de factor', () => {
+  const ms = [quick('Uno', [{ player: P1 }, { player: P2 }, { player: P3 }]), quick('Uno', [{ player: P2 }, { player: P1 }], { played_on: '2025-05-01' })];
+  const mem = [{ user_id: 'uo', name: 'Ouder' }];
+  assert.deepEqual(R.family(ms, mem, {}).map(r => [r.name, r.points]), [['Ouder', 4]], 'gasten tellen niet vanzelf mee');
+  const people = { 'n:kind': { name: 'Kind', on: true, factor: 1.5 } };
+  assert.deepEqual(R.family(ms, mem, people).map(r => [r.name, r.points, r.won, r.played, r.place]), [['Kind', 6, 1, 2, 1], ['Ouder', 4, 1, 2, 2]]);
+  assert.deepEqual(R.family(ms, mem, people, '2026-01-01').map(r => [r.name, r.points]), [['Ouder', 3], ['Kind', 3]], 'alleen dit jaar, gelijk: zelfde punten');
+  assert.deepEqual(R.family(ms, mem, { ...people, 'u:uo': { on: false } }).map(r => r.name), ['Kind']);
+  assert.equal(R.personOf({ 'n:kind': { on: true, factor: 99 } }, P2).factor, 1, 'onbekende factor telt niet');
+  assert.ok(R.people([], mem, people).some(p => p.name === 'Kind'), 'naam uit de instelling is te kiezen');
+});
+
+test('familiestand: gelijk is niet verslagen, en elk spel telt mee', () => {
+  const x = quick('Uno', [{ player: P1 }, { player: { name: 'X', user_id: 'x' }, tie: true }]);
+  assert.deepEqual(R.family([x], [], {}).map(r => r.points), [1, 1]);
+  assert.equal(R.family([m([[6, 2, 3, 4], [5, 2, 3, 4], [6, 2, 3, 4]])], [], {})[0].points, 4, 'Swapybara: A verslaat alle drie');
+});
+
+test('stand per spel: ook per losse uitslag, zonder punten', () => {
+  const ms = [quick('Uno', [{ player: P1 }, { player: P2 }]), quick('uno', [{ player: P2 }, { player: P1 }]), quick('Mikado', [{ player: P2 }, { player: P1 }])];
+  assert.deepEqual(R.played(ms).map(x => [x.name, x.count, x.top.length]), [['Uno', 2, 2], ['Mikado', 1, 1]]);
+  assert.deepEqual(R.ranking(ms, 'quick:uno').map(r => [r.played, r.won, r.avg, r.best]), [[2, 1, null, null], [2, 1, null, null]]);
 });

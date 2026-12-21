@@ -41,6 +41,8 @@
     { app: 'lending', id: 'onward', name: 'Doorlenen', about: 'Iets wat je geleend hebt, uitlenen aan iemand anders, en bijhouden bij wie het ligt.', def: 'on' },
     { app: 'wishlist', id: 'claims', name: 'Ik koop dit', about: 'Bij een wens van een ander aangeven dat jij het koopt. Van wie de lijst is, ziet dat niet.', def: 'on' },
     { app: 'packing', id: 'templates', name: 'Voorbeeldlijsten', about: 'Een nieuwe lijst beginnen met een voorbeeld, zoals Zomervakantie of Kamperen.', def: 'on' },
+    { app: 'scores', id: 'family', name: 'Familiestand', about: 'Eén stand over alle spellen samen, met een factor per persoon om leeftijd gelijk te trekken.', def: 'on' },
+    { app: 'scores', id: 'quick', name: 'Losse uitslag', about: 'Van elk spel snel vastleggen wie er won, zonder punten bij te houden.', def: 'on' },
     { app: 'scores', id: 'ranking', name: 'Stand per spel', about: 'Wie er het vaakst wint, met gemiddelde en beste score.', def: 'on' },
     { app: 'groceries', id: 'alternatives', parent: 'prices', name: 'Goedkoper of gezonder', about: 'Bij een boodschap een goedkoper of gezonder product van hetzelfde soort.', def: 'on' },
   ];

@@ -5,6 +5,7 @@
 //   const feat = id => S.feat(id);          // ziet deze gebruiker de functie? (shared/features.js)
 //   await S.load();                         // samen met de rest van load(); tekent opnieuw als er iets veranderde
 //   S.section(sec)                          // sectie "Functies" voor het scherm Instellingen (knoppen data-a="feature")
+//   S.setValue(key, oud => nieuw)           // andere gezinsinstelling, ook alleen de gezinsbeheerder; lezen met S.get()
 //   S.setFeature(id, stand)                 // alleen de gezinsbeheerder (RLS apps_admin = is_admin)
 //
 // De laatst opgehaalde stand staat op de telefoon (family:<app>:<gezin>:appSettings), zodat de app ook offline
@@ -53,6 +54,20 @@ export function appSettings(app, onChange = () => {}) {
     } finally { pending = false; }
   }
 
+  // Andere instelling van deze app voor het hele gezin bewaren (settings[key]); alleen de gezinsbeheerder.
+  // change(huidige waarde van de server) → nieuwe waarde, zodat twee beheerders elkaar niet overschrijven.
+  async function setValue(key, change) {
+    if (!famAdmin() || !team) throw new Error('Dit stelt de gezinsbeheerder in.');
+    if (!navigator.onLine) throw new Error('Geen verbinding. Probeer het straks opnieuw.');
+    pending = true;
+    try {
+      const rows = await api(`/rest/v1/team_apps?team_id=eq.${team}&app=eq.${app}&select=settings`);
+      const fresh = (rows && rows[0] && rows[0].settings) || {}, next = { ...fresh, [key]: change(fresh[key]) };
+      await api(`/rest/v1/team_apps?team_id=eq.${team}&app=eq.${app}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { settings: next, updated_at: new Date().toISOString() } });
+      keep(next);
+    } finally { pending = false; }
+  }
+
   // Sectie "Functies": per functie Aan / Test / Uit. Een uitbreiding staat ingesprongen onder haar functie.
   function section(sec) {
     if (!team) return '';
@@ -68,5 +83,5 @@ export function appSettings(app, onChange = () => {}) {
       `Voor het hele gezin. Test = alleen beheerders zien het: zo probeer je iets uit voordat iedereen het krijgt. Wat al is ingevoerd blijft bewaard als je iets uitzet. <a href="../?article=functies">Hoe werkt het?</a>${famAdmin() ? '' : ' Dit stelt de gezinsbeheerder in.'}`);
   }
 
-  return { feat, load, setFeature, section, famAdmin, appAdmin, get: () => settings };
+  return { feat, load, setFeature, setValue, section, famAdmin, appAdmin, get: () => settings };
 }

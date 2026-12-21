@@ -636,8 +636,8 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
   },
   {
-    slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara en Yahtzee', updated: '2026-12-21', version: '3.31.0',
-    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b> en <b>Yahtzee</b>. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+    slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara, Yahtzee en Bokken Schieten', updated: '2026-12-21', version: '3.32.0',
+    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b>, <b>Yahtzee</b> en <b>Bokken Schieten</b>. Van andere spellen leg je een <b>Losse uitslag</b> vast. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Een potje Swapybara</h3>
 <ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen: 4 tot 8 spelers. Een gast voeg je toe met <b>Andere naam</b>.</li>
 <li>Tik na elke ronde op <b>Ronde invullen</b> en kies per speler de kaart waarmee die eindigt.</li>
@@ -657,8 +657,32 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <li>Heb je 50 bij Yahtzee en gooi je er nog een? Tik op <b>＋</b> bij <b>Extra Yahtzee</b> voor 100 punten, en vul daarnaast een ander vakje in.</li>
 <li>Vult ieder op de eigen telefoon in? Open daar hetzelfde potje, kies je eigen naam en zet <b>Door naar de volgende speler</b> uit.</li>
 <li>Foutje? Tik op <b>Ongedaan</b>, of tik later op het vakje en kies andere punten.</li></ul>
+<h3>Een potje Bokken Schieten</h3>
+<ol><li>Kies met 3 tot 6 spelers wie er meedoen.</li>
+<li>Vul na de ronde de limiet van de heuvel in, en hoeveel geiten iedereen heeft. Won iemand geen enkele slag? Kies <b>Geen slag</b>.</li>
+<li>Nog een ronde? Vul die ook in. Klaar? Tik op <b>Klaar, dit is de uitslag</b>.</li></ol>
+<ul><li>Elke geit is een punt. Zit je boven de limiet, dan krijg je 0.</li>
+<li>Speel je meer rondes en win je geen slag? Dan krijg je het getal bij de houten geit. Bij één ronde is dat gewoon 0.</li></ul>
 <h3>Foutje of stand</h3>
-<p>Een ronde van Swapybara verkeerd ingevuld? Tik in de tabel op <b>R1</b>, <b>R2</b> of <b>R3</b> en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
+<p>Een ronde van Swapybara of Bokken Schieten verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
+  },
+  {
+    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-21', version: '3.32.0',
+    body: `<p>De <b>Familiestand</b> staat bovenaan in <b>Spelscores</b>. Alle spellen tellen mee, van dit jaar of van altijd.</p>
+<h3>Zo krijg je punten</h3>
+<ul><li>1 punt voor elk potje dat je meedoet.</li>
+<li>1 punt voor elke speler die je verslaat. Win je met vier spelers, dan krijg je dus 4 punten; de laatste krijgt er 1.</li>
+<li>Gelijk geëindigd? Dan heb je elkaar niet verslagen.</li></ul>
+<h3>Factor voor kinderen</h3>
+<p>Een gezinsbeheerder kiest bij <b>Wie telt mee en factor</b> per persoon een factor van × 1 tot × 3. Met × 1,5 worden 2 punten er 3.
+De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor eerdere potjes.</p>
+<p>Gezinsleden tellen vanzelf mee, gasten niet. Heeft een kind geen account? Voeg de naam toe bij <b>Iemand zonder account</b>.</p>
+<h3>Stand per spel</h3>
+<p>Elk spel heeft ook een eigen stand. Tik bij <b>Stand per spel</b> op een spel. Hier telt de factor niet mee.</p>
+<h3>Losse uitslag</h3>
+<ol><li>Tik bij <b>Nieuw potje</b> op <b>Losse uitslag</b> en vul de naam van het spel in.</li>
+<li>Tik de spelers aan in de volgorde van de uitslag: eerst de winnaar. Gelijk? Kies <b>Gelijk met vorige</b>.</li>
+<li>Tik op <b>Bewaar</b>. Een eerdere datum kiezen kan ook.</li></ol>`,
   },
 ];
 
