@@ -372,6 +372,7 @@ Controle: `select jobname, position('timeout_milliseconds := 30000' in command) 
 
 ## Nieuwe apps Verlanglijstje, Paklijsten en Spelscores (v3.30.0)
 Doe dit **vóór** je v3.30.0 pusht. Alleen nieuwe tabellen; bestaande gegevens veranderen niet.
+Alles in één keer (tabellen, controle en daarna live): [`scripts/go-live.sh`](../scripts/go-live.sh); het commando staat bovenin.
 
 1. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
    Nieuw: `wishes` en `wish_claims` (verlanglijstje, en wie wat koopt), `pack_lists` en `pack_items` (paklijsten),
