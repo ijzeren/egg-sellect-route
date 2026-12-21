@@ -6,7 +6,8 @@ import G, { scoreRounds } from '../scores/games/swapybara.js';
 import Y, { totals } from '../scores/games/yahtzee.js';
 import B from '../scores/games/bokkenschieten.js';
 import Q from '../scores/games/quick.js';
-import { GAMES } from '../scores/games/index.js';
+import Z, { partners } from '../scores/games/frankszoo.js';
+import { GAMES, gameOf } from '../scores/games/index.js';
 import * as R from '../scores/plan.js';
 
 const names = ['A', 'B', 'C', 'D'];
@@ -174,4 +175,76 @@ test('stand per spel: ook per losse uitslag, zonder punten', () => {
   const ms = [quick('Uno', [{ player: P1 }, { player: P2 }]), quick('uno', [{ player: P2 }, { player: P1 }]), quick('Mikado', [{ player: P2 }, { player: P1 }])];
   assert.deepEqual(R.played(ms).map(x => [x.name, x.count, x.top.length]), [['Uno', 2, 2], ['Mikado', 1, 1]]);
   assert.deepEqual(R.ranking(ms, 'quick:uno').map(r => [r.played, r.won, r.avg, r.best]), [[2, 1, null, null], [2, 1, null, null]]);
+});
+
+const one = (game, vals, win = '') => ({ id: 't', game, played_on: '2026-12-21', created_at: '2026-12-21', finished_at: 'x', deleted: false, players: players.filter(p => p.id in vals), rounds: [{ at: 0, win, vals }] });
+const sums = x => Object.fromEntries(gameOf(x.game).standing(x).map(s => [s.player.id, s.total]));
+
+test('spellen met één telling: punten per onderdeel', () => {
+  assert.deepEqual(sums(one('catan', { A: { villages: '2', cities: '3', road: true }, B: { villages: '3', army: true, cards: '1' } })), { A: 10, B: 6 });
+  assert.deepEqual(sums(one('dominion', { A: { estate: '3', duchy: '2', province: '4', curse: '1' }, B: { curse: '2' } })), { A: 32, B: -2 });
+  assert.deepEqual(sums(one('carcassonne', { A: { board: '50', open: '4', farms: '3' }, B: { board: '60' } })), { A: 63, B: 60 });
+  assert.deepEqual(sums(one('machiavelli', { A: { districts: '20', colors: true, first: true }, B: { districts: '25', full: true, extra: '2' } })), { A: 27, B: 29 });
+});
+
+test('Agricola: de puntentabel', () => {
+  const least = { people: '2' };
+  assert.equal(sums(one('agricola', { A: least })).A, 6 - 7, 'niets hebben kost 1 punt per soort');
+  const most = { fields: '5', pastures: '4', grain: '8', veg: '4', sheep: '8', boar: '7', cattle: '6', people: '5', stone: '5', stables: '4', cards: '6' };
+  assert.equal(sums(one('agricola', { A: most })).A, 28 + 15 + 10 + 4 + 6);
+  assert.equal(sums(one('agricola', { A: { ...least, grain: '4', sheep: '3', boar: '3', cattle: '2', unused: '2', begging: '1' } })).A, 6 - 3 + 2 + 1 + 2 + 2 - 2 - 3);
+  assert.match(gameOf('agricola').check(one('agricola', { A: {} }), { vals: {} }), /gezinsleden/);
+});
+
+test('El Dorado: alleen wie er is kan winnen, dan de meeste blokkades', () => {
+  const x = one('eldorado', { A: { arrived: true, blocks: '1' }, B: { blocks: '4' }, C: { arrived: true, blocks: '2' }, D: {} });
+  assert.deepEqual(gameOf('eldorado').standing(x).map(s => [s.player.id, s.place]), [['C', 1], ['A', 2], ['B', 3], ['D', 3]]);
+  assert.match(gameOf('eldorado').check(x, { vals: {} }), /bereikt/);
+});
+
+test('één telling: gelijk is samen, tenzij je een winnaar aanwijst', () => {
+  const v = { A: { estate: '3' }, B: { duchy: '1' }, C: { estate: '1' } };
+  assert.equal(R.winners(one('dominion', v)).length, 2);
+  assert.deepEqual(R.winners(one('dominion', v, 'B')).map(p => p.id), ['B']);
+  assert.deepEqual(gameOf('dominion').standing(one('dominion', v, 'B')).map(s => s.place), [1, 2, 3]);
+  assert.equal(R.winners(one('dominion', v, 'C')).length, 2, 'wie niet bovenaan staat kan niet worden aangewezen');
+});
+
+test('één telling: één speler met de langste route, en eerst of ook af', () => {
+  const C = gameOf('catan'), K = gameOf('machiavelli');
+  let r = C.pick(C.pick(C.emptyRound(), 'road|A', 1), 'road|B', 1);
+  assert.equal(!!r.vals.A.road, false); assert.equal(r.vals.B.road, true);
+  r = K.pick(K.pick(K.emptyRound(), 'full|A', 1), 'first|A', 1);
+  assert.equal(!!r.vals.A.full, false); assert.equal(r.vals.A.first, true);
+  assert.match(C.check(one('catan', { A: {}, B: {} }), { vals: { A: { cities: '2' } } }), /B/);
+  assert.match(C.check(one('catan', { A: {}, B: {} }), { vals: { A: { cities: 'x' }, B: { cities: '1' } } }), /heel getal/);
+});
+
+const five = [...players, { id: 'E', name: 'E', user_id: null }];
+const z = (rounds, ps = five) => ({ id: 'z', game: 'frankszoo', played_on: '2026-12-21', created_at: '2026-12-21', finished_at: null, deleted: false, players: ps, rounds });
+const zr = (order, o = {}) => ({ order: [...order], team: false, lions: {}, hand: '', noHog: {}, ...o });
+
+test('Frank’s Zoo: volgorde, partners en wie alleen speelt (voorbeeld uit de spelregels)', () => {
+  assert.deepEqual(partners([...'ABCD']), { A: 'C', B: 'D', C: 'A', D: 'B' });
+  assert.deepEqual(partners([...'ABCDE']), { A: 'D', B: 'E', C: null, D: 'A', E: 'B' });
+  assert.deepEqual(partners([...'ABCDEFG']), { A: 'E', B: 'F', C: 'G', D: null, E: 'A', F: 'B', G: 'C' });
+  const first = zr('ABCD'); // E blijft over
+  assert.deepEqual(Object.values(Z.table(z([first]))[0]).map(c => c.text), ['5', '4', '3', '2', '0']);
+  // team A+D 1e en 5e, team B+E 2e en 4e, C 3e alleen
+  const t = Z.table(z([first, zr('ABCED', { team: true })]))[1];
+  assert.deepEqual(five.map(p => t[p.id].text), ['5', '6', '7', '5', '6']);
+});
+
+test('Frank’s Zoo: leeuwen en egels, einde bij twee keer 19, gelijk', () => {
+  const t = Z.table(z([zr('ABCD'), zr('ABCED', { team: true, lions: { A: '2', B: '1' }, noHog: { C: true }, hand: '1' })]))[1];
+  assert.deepEqual(five.map(p => t[p.id].text), ['7', '6', '6', '4', '6']);
+  const r = zr('ABCD');
+  assert.equal(Z.done(z([r, r, r, r])), false); assert.equal(Z.done(z([r, r, r, r, r])), true, '25 en 20');
+  assert.equal(Z.standing(z([zr('ABCD'), zr('BACD')]))[0].player.id, 'B', 'gelijk: wie lager stond staat nu hoger');
+  assert.match(Z.check(z([]), zr('AB')), /volgorde/); assert.equal(Z.check(z([]), r), '');
+});
+
+test('laatst gespeelde spel bovenaan', () => {
+  assert.equal(R.recentFirst(GAMES, [one('agricola', { A: {} })])[0].id, 'agricola');
+  assert.equal(R.recentFirst(GAMES, [])[0].id, GAMES[0].id);
 });

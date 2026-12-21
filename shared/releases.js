@@ -10,6 +10,14 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.33.0', date: '2026-12-21', title: 'Zeven spellen erbij in Spelscores',
+    notes: [
+      { app: 'scores', text: 'Nieuw: Catan, Dominion, El Dorado, Carcassonne, Agricola en Machiavelli. Vul aan het eind per speler in wat die heeft; de app telt de punten.', kb: 'spelscores' },
+      { app: 'scores', text: 'Nieuw: Frank’s Zoo, met partners, leeuwen en egels. De app zegt wie er samen spelen en stopt als twee spelers 19 punten hebben.', kb: 'spelscores' },
+      { app: 'scores', text: 'De spellen die je het laatst speelde, staan bovenaan.' },
+    ],
+  },
+  {
     version: '3.32.0', date: '2026-12-21', title: 'Familiestand, losse uitslagen en Bokken Schieten',
     notes: [
       { app: 'scores', text: 'Nieuw: Familiestand, over alle spellen samen. Je krijgt 1 punt voor meedoen en 1 punt voor elke speler die je verslaat.', kb: 'familiestand' },

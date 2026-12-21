@@ -36,3 +36,7 @@ body{--tint:var(--green)}
 span.numin{background:none}
 .cell .chip{flex:none;min-height:36px;padding:6px 10px;font-size:.82rem}
 .factor{border:0;background:var(--fill);border-radius:8px;min-height:36px;padding:4px 8px;flex:none}
+/* Telling aan het eind (tally.js) */
+.total{display:flex;justify-content:space-between;gap:12px;margin:16px 0}
+.total span{min-width:0;overflow-wrap:anywhere}
+.total b{flex:none;font-variant-numeric:tabular-nums}

@@ -62,6 +62,11 @@ export function family(ms, members, people, since = '') {
   list.forEach((r, i) => { const q = list[i - 1]; r.place = q && q.points === r.points ? q.place : i + 1; });
   return list;
 }
+// Spellen die je het laatst speelde bovenaan; de rest op de gewone volgorde
+export function recentFirst(games, ms) {
+  const at = new Map(); for (const m of ms) if (!m.deleted && (m.created_at || '') > (at.get(m.game) || '')) at.set(m.game, m.created_at);
+  return games.slice().sort((a, b) => (at.get(b.id) || '').localeCompare(at.get(a.id) || ''));
+}
 // Namen van spellen voor een losse uitslag: eerder gebruikte eerst, daarna de spellen met een eigen telling
 export function titles(ms) {
   const seen = new Map();

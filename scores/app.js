@@ -162,12 +162,12 @@ function vHome() {
   let h = navBar(hubLink()) + '<main>' + lt('Spelscores', esc(me.teamName));
   if (act.length) h += sec('Nog bezig', `<div class="grp">${act.map(cell).join('')}</div>`);
   if (feat('family')) h += familySection();
-  h += sec('Nieuw potje', `<div class="grp">${GAMES.map(g => `<button class="cell" data-a="new" data-g="${g.id}"><span class="ico" aria-hidden="true">${g.icon}</span><span class="tx"><span class="tt">${g.name}</span><span class="st">${g.minPlayers} tot ${g.maxPlayers} spelers · ${g.length || `${g.rounds} ${g.kind === 'sheet' ? 'beurten' : 'rondes'}`}</span></span>${CHEV}</button>`).join('')}
+  h += sec('Nieuw potje', `<div class="grp">${R.recentFirst(GAMES, data.matches).map(g => `<button class="cell" data-a="new" data-g="${g.id}"><span class="ico" aria-hidden="true">${g.icon}</span><span class="tx"><span class="tt">${g.name}</span><span class="st">${g.minPlayers} tot ${g.maxPlayers} spelers · ${g.length || `${g.rounds} ${g.kind === 'sheet' ? 'beurten' : 'rondes'}`}</span></span>${CHEV}</button>`).join('')}
     ${feat('quick') ? `<button class="cell" data-a="quick"><span class="ico" aria-hidden="true">${QUICK.icon}</span><span class="tx"><span class="tt">Losse uitslag</span><span class="st">Een ander spel: alleen wie er won</span></span>${CHEV}</button>` : ''}</div>`);
   const pl = feat('ranking') ? R.played(data.matches) : [];
   if (pl.length) h += sec('Stand per spel', `<div class="grp">${pl.map(x => `<button class="cell" data-a="rank1" data-k="${esc(x.key)}"><span class="ico" aria-hidden="true">${x.icon}</span><span class="tx"><span class="tt">${esc(x.name)}</span><span class="st">${x.top.length ? `${esc(R.names(x.top))}: ${x.top[0].won} keer gewonnen` : `${x.count} keer gespeeld`}</span></span>${CHEV}</button>`).join('')}</div>`);
   if (fin.length) h += sec('Eerdere potjes', `<div class="grp">${fin.slice(0, 50).map(cell).join('')}</div>`);
-  return h + sec('', `<div class="grp">${GAMES.map(g => `<button class="cell" data-a="rules" data-g="${g.id}"><span class="tx"><span class="tt">Hoe telt ${g.name}?</span></span>${CHEV}</button>`).join('')}<button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${CHEV}</button></div>`, offline ? 'Geen verbinding: je ziet wat het laatst is opgehaald.' : '') + '</main>';
+  return h + sec('', `<div class="grp"><button class="cell" data-a="go" data-v="allrules"><span class="tx"><span class="tt">Hoe tellen de spellen?</span></span>${CHEV}</button><button class="cell" data-a="go" data-v="settings"><span class="tx"><span class="tt">Instellingen</span></span>${CHEV}</button></div>`, offline ? 'Geen verbinding: je ziet wat het laatst is opgehaald.' : '') + '</main>';
 }
 const candidates = () => { const l = R.people(data.matches, data.members, people()), seen = new Set(l.map(R.personKey)); return l.concat(ui.guests.filter(g => !seen.has(R.personKey(g)))); };
 function vNew() {
@@ -181,18 +181,22 @@ function vMatch() {
   const m = match(); if (!m) { ui.view = 'home'; return vHome(); }
   const g = gameOf(m.game), st = g.standing(m);
   let h = navBar(backTo('home', 'Scores')) + '<main>' + lt(`${g.icon} ${esc(R.gameName(m))}`, fmtDate(m.played_on));
-  if (m.finished_at) { const w = R.winners(m); h += `<div class="card win"><div class="big" aria-hidden="true">🏆</div><h2>${esc(R.names(w))} ${w.length > 1 ? 'winnen' : 'wint'}${w.length && g.kind !== 'quick' ? ` met ${st[0].total} ${Math.abs(st[0].total) === 1 ? 'punt' : 'punten'}` : ''}</h2>${g.tieText && st[1] && st[1].total === st[0].total && st[1].place === 2 ? `<p class="muted">${g.tieText}</p>` : ''}</div>`; }
+  if (m.finished_at) { const w = R.winners(m); h += `<div class="card win"><div class="big" aria-hidden="true">🏆</div><h2>${esc(R.names(w))} ${w.length > 1 ? 'winnen' : 'wint'}${w.length && g.kind !== 'quick' ? ` met ${st[0].total} ${(g.unit || ['punt', 'punten'])[Math.abs(st[0].total) === 1 ? 0 : 1]}` : ''}</h2>${g.tieNote && g.tieNote(m) ? `<p class="muted">${g.tieNote(m)}</p>` : ''}${g.tieText && st[1] && st[1].total === st[0].total && st[1].place === 2 ? `<p class="muted">${g.tieText}</p>` : ''}</div>`; }
   if (g.kind === 'quick') return h + `<div class="grp">${st.map(x => `<div class="cell"><span class="tx"><span class="tt">${x.place}. ${esc(x.player.name)}</span></span></div>`).join('')}</div><div class="sec"><button class="btn gray" data-a="quickedit">Wijzig deze uitslag</button></div>` + bottom(m) + '</main>';
   if (g.kind === 'sheet') return h + sheetBody(m, g) + bottom(m) + '</main>';
+  if (g.single) return h + (m.finished_at ? `<div class="grp">${st.map(x => `<div class="cell"><span class="tx"><span class="tt">${x.place}. ${esc(x.player.name)}</span><span class="st">${g.detail(m, x.player.id)}</span></span><span class="pts">${x.total}</span></div>`).join('')}</div><div class="sec"><button class="btn gray" data-a="round" data-r="0">Wijzig de telling</button></div>`
+    : `<div class="card"><p class="muted">Speel eerst het spel. Tel daarna hier de punten van ${esc(m.players.map(p => p.name).join(', '))}.</p></div><div class="sec"><button class="btn big" data-a="round" data-r="0">Punten tellen</button></div>`) + bottom(m) + '</main>';
   const tb = g.table(m), nr = m.rounds.length, cols = g.open ? Math.min(g.rounds, Math.max(3, nr + (m.finished_at ? 0 : 1))) : g.rounds;
-  h += `<table class="board${cols > 4 ? ' many' : ''}"><thead><tr><th scope="col">Speler</th>${Array.from({ length: cols }, (_, i) => `<th scope="col">${i < nr ? `<button data-a="round" data-r="${i}" aria-label="Ronde ${i + 1} wijzigen">R${i + 1}</button>` : `R${i + 1}`}</th>`).join('')}<th scope="col">Tot.</th></tr></thead><tbody>${st.map(x => `<tr><th scope="row">${esc(x.player.name)}</th>${Array.from({ length: cols }, (_, i) => { const c = tb[i] && tb[i][x.player.id]; return `<td>${c ? `${esc(c.text)}${c.note ? `<small>${esc(c.note)}</small>` : ''}` : '–'}</td>`; }).join('')}<td class="tot">${x.total}</td></tr>`).join('')}</tbody></table>`;
+  const from = Math.max(0, cols - 6), ix = Array.from({ length: cols - from }, (_, i) => from + i); // hoogstens 6 rondes naast elkaar
+  h += `<table class="board${cols > 4 ? ' many' : ''}"><thead><tr><th scope="col">Speler</th>${ix.map(i => `<th scope="col">${i < nr ? `<button data-a="round" data-r="${i}" aria-label="Ronde ${i + 1} wijzigen">R${i + 1}</button>` : `R${i + 1}`}</th>`).join('')}<th scope="col">Tot.</th></tr></thead><tbody>${st.map(x => `<tr><th scope="row">${esc(x.player.name)}</th>${ix.map(i => { const c = tb[i] && tb[i][x.player.id]; return `<td>${c ? `${esc(c.text)}${c.note ? `<small>${esc(c.note)}</small>` : ''}` : '–'}</td>`; }).join('')}<td class="tot">${x.total}</td></tr>`).join('')}</tbody></table>`;
+  if (from) h += `<div class="chips" style="margin-top:10px">${Array.from({ length: from }, (_, i) => `<button class="chip" data-a="round" data-r="${i}">Ronde ${i + 1}</button>`).join('')}</div>`;
   if (nr) h += '<p class="sec-f">Foutje? Tik op R1 of een andere ronde om die te wijzigen.</p>';
   if (!m.finished_at) {
     const rem = g.reminders(m);
     if (rem.length) h += sec('Let op in deze ronde', `<div class="card" style="margin:0"><ul class="rules">${rem.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`);
     h += `<div class="sec"><button class="btn big" data-a="round" data-r="${nr}">Ronde ${nr + 1} invullen</button></div>`;
     if (g.open && nr) h += '<div class="sec"><button class="btn gray big" data-a="finish">Klaar, dit is de uitslag</button></div>';
-  } else if (g.open && nr < g.rounds) h += '<div class="sec"><button class="btn gray" data-a="reopen">Toch nog een ronde</button></div>';
+  } else if (g.open && !g.done(m)) h += '<div class="sec"><button class="btn gray" data-a="reopen">Toch nog een ronde</button></div>';
   return h + bottom(m) + '</main>';
 }
 const bottom = m => `${m.finished_at && gameOf(m.game).kind !== 'quick' ? '<div class="sec"><button class="btn big" data-a="again">Nog een potje</button></div>' : ''}<div class="sec"><button class="btn danger" data-a="del">Verwijder dit potje</button></div>`;
@@ -206,8 +210,11 @@ function sheetBody(m, g) {
 }
 function vRound() {
   const m = match(), g = gameOf(m.game);
-  return navBar('<button class="nb" data-a="back">Annuleer</button>', '', '<button class="nb" data-a="saveround" style="font-weight:600">Bewaar</button>') + '<main>' + lt(`Ronde ${ui.round + 1}`, g.name)
-    + g.input(m, ui.input, esc) + `<p class="sec-f">${g.inputHelp}</p><div class="sec"><button class="btn big" data-a="saveround">Bewaar ronde ${ui.round + 1}</button></div></main>`;
+  return navBar('<button class="nb" data-a="back">Annuleer</button>', '', '<button class="nb" data-a="saveround" style="font-weight:600">Bewaar</button>') + '<main>' + lt(g.single ? 'Punten tellen' : `Ronde ${ui.round + 1}`, g.name)
+    + g.input(m, ui.input, esc, ui.round) + `<p class="sec-f">${g.inputHelp}</p><div class="sec"><button class="btn big" data-a="saveround">Bewaar ${g.single ? 'de uitslag' : `ronde ${ui.round + 1}`}</button></div></main>`;
+}
+function vAllRules() {
+  return navBar(backTo('home', 'Scores')) + '<main>' + lt('Hoe tellen de spellen?') + `<div class="grp">${GAMES.map(g => `<button class="cell" data-a="rules" data-g="${g.id}"><span class="ico" aria-hidden="true">${g.icon}</span><span class="tx"><span class="tt">${g.name}</span></span>${CHEV}</button>`).join('')}</div></main>`;
 }
 function vRules() {
   const g = gameOf(ui.game);
@@ -215,7 +222,7 @@ function vRules() {
 }
 const vSettings = () => navBar(backTo('home', 'Scores'), 'Instellingen') + '<main>' + lt('Instellingen', 'Spelscores') + (feat('family') ? sec('', `<div class="grp"><button class="cell" data-a="go" data-v="people"><span class="tx"><span class="tt">Familiestand</span><span class="st">Wie telt mee en met welke factor</span></span>${CHEV}</button></div>`) : '') + SET.section(sec) + '</main>';
 
-const VIEWS = { home: vHome, people: vPeople, rank: vRank, quick: vQuick, new: vNew, match: vMatch, round: vRound, rules: vRules, settings: vSettings };
+const VIEWS = { home: vHome, people: vPeople, rank: vRank, allrules: vAllRules, quick: vQuick, new: vNew, match: vMatch, round: vRound, rules: vRules, settings: vSettings };
 const render = () => S.mount(VIEWS[ui.view]);
 function go(view, extra) { Object.assign(ui, { view }, extra); render(); window.scrollTo(0, 0); }
 
@@ -239,7 +246,10 @@ document.addEventListener('submit', ev => {
   render(); S.$('#guest').focus();
 });
 // Tekstvelden van een ronde (Bokken Schieten): bijhouden zonder opnieuw te tekenen
-document.addEventListener('input', ev => { if (ui.view === 'round' && ev.target.dataset.k) ui.input = gameOf(match().game).set(ui.input, ev.target.dataset.k, ev.target.value); });
+document.addEventListener('input', ev => { if (ui.view === 'round' && ev.target.dataset.k) {
+  const m = match(), g = gameOf(m.game); ui.input = g.set(ui.input, ev.target.dataset.k, ev.target.value);
+  if (g.live) for (const [k, html] of Object.entries(g.live(m, ui.input, esc))) { const el = document.querySelector(`[data-live=${k}]`); if (el && el.innerHTML !== html) el.innerHTML = html; }
+} });
 document.addEventListener('change', ev => { const el = ev.target; if (el.dataset.c === 'factor') run(el, async () => { try { await setPerson(el.dataset.k, { factor: +el.value }); } catch (e) { render(); throw e; } }); });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-a]'); if (!el || el.disabled) return;
@@ -253,8 +263,8 @@ document.addEventListener('click', ev => {
     case 'pickp': { const k = el.dataset.k; ui.picked = ui.picked.includes(k) ? ui.picked.filter(x => x !== k) : ui.picked.concat(k); render(); break; }
     case 'start': run(el, () => start(ui.game, candidates().filter(p => ui.picked.includes(R.personKey(p))))); break;
     case 'again': run(el, () => start(match().game, match().players)); break;
-    case 'round': { const m = match(), r = +el.dataset.r; go('round', { round: r, input: JSON.parse(JSON.stringify(m.rounds[r] || gameOf(m.game).emptyRound())) }); break; }
-    case 'pick': { const y = window.scrollY; ui.input = gameOf(match().game).pick(ui.input, el.dataset.p, +el.dataset.v); render(); window.scrollTo(0, y); break; }
+    case 'round': { const m = match(), r = +el.dataset.r; go('round', { round: r, input: JSON.parse(JSON.stringify(m.rounds[r] || gameOf(m.game).emptyRound(m))) }); break; }
+    case 'pick': { const y = window.scrollY; ui.input = gameOf(match().game).pick(ui.input, el.dataset.p, +el.dataset.v); render(); window.scrollTo(0, el.dataset.p === 'at' ? 0 : y); break; }
     case 'rank1': go('rank', { rank: el.dataset.k }); break;
     case 'span': ui.span = el.dataset.v; storage.set(APP, 'span', ui.span); render(); break;
     case 'counts': { const p = candidates().find(x => R.personKey(x) === el.dataset.k); run(el, () => setPerson(el.dataset.k, { on: !R.personOf(people(), p).on })); break; }

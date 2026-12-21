@@ -636,8 +636,8 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
   },
   {
-    slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara, Yahtzee en Bokken Schieten', updated: '2026-12-21', version: '3.32.0',
-    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b>, <b>Yahtzee</b> en <b>Bokken Schieten</b>. Van andere spellen leg je een <b>Losse uitslag</b> vast. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+    slug: 'spelscores', app: 'scores', title: 'Spelscores: punten bijhouden per spel', updated: '2026-12-21', version: '3.33.0',
+    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b>, <b>Yahtzee</b>, <b>Bokken Schieten</b>, <b>Catan</b>, <b>Dominion</b>, <b>El Dorado</b>, <b>Carcassonne</b>, <b>Frank’s Zoo</b>, <b>Agricola</b> en <b>Machiavelli</b>. Van andere spellen leg je een <b>Losse uitslag</b> vast. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Een potje Swapybara</h3>
 <ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen: 4 tot 8 spelers. Een gast voeg je toe met <b>Andere naam</b>.</li>
 <li>Tik na elke ronde op <b>Ronde invullen</b> en kies per speler de kaart waarmee die eindigt.</li>
@@ -663,8 +663,17 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <li>Nog een ronde? Vul die ook in. Klaar? Tik op <b>Klaar, dit is de uitslag</b>.</li></ol>
 <ul><li>Elke geit is een punt. Zit je boven de limiet, dan krijg je 0.</li>
 <li>Speel je meer rondes en win je geen slag? Dan krijg je het getal bij de houten geit. Bij één ronde is dat gewoon 0.</li></ul>
+<h3>Catan, Dominion, El Dorado, Carcassonne, Agricola en Machiavelli</h3>
+<ol><li>Kies wie er meedoen en speel het spel.</li>
+<li>Tik daarna op <b>Punten tellen</b>. Vul per speler in wat die heeft, bijvoorbeeld 3 dorpen en 2 steden. De app telt op.</li>
+<li>Gelijk bovenaan? Dan zegt de app wat de spelregels daarover zeggen en wijs je zelf de winnaar aan.</li>
+<li>Tik op <b>Bewaar</b>. Met <b>Wijzig de telling</b> pas je het later aan.</li></ol>
+<h3>Een potje Frank’s Zoo</h3>
+<ol><li>Tik na elke ronde de spelers aan in de volgorde waarin ze uit waren.</li>
+<li>Vanaf ronde 2 speel je met partners; de app zegt wie bij wie hoort. Vul ook de leeuwen in en wie geen egel heeft.</li>
+<li>Speel je zonder partners en dieren? Zet <b>Met partners en dieren</b> uit.</li></ol>
 <h3>Foutje of stand</h3>
-<p>Een ronde van Swapybara of Bokken Schieten verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
+<p>Een ronde van Swapybara of een ander spel met rondes verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
   },
   {
     slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-21', version: '3.32.0',
