@@ -639,7 +639,7 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
     slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara bijhouden', updated: '2026-12-21', version: '3.30.0',
     body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. We beginnen met <b>Swapybara</b>. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Een potje spelen</h3>
-<ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen. Een gast voeg je toe met <b>Andere naam</b>.</li>
+<ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen: 4 tot 8 spelers. Een gast voeg je toe met <b>Andere naam</b>.</li>
 <li>Tik na elke ronde op <b>Ronde invullen</b> en kies per speler de kaart waarmee die eindigt.</li>
 <li>Na drie rondes zie je wie er wint. Met <b>Nog een potje</b> begin je opnieuw met dezelfde spelers.</li></ol>
 <h3>Zo telt de app Swapybara</h3>

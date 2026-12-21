@@ -13,6 +13,8 @@ const pts = (match, id) => scoreRounds(match).map(r => r[id].points);
 
 test('punten = waarde van de kaart', () => assert.deepEqual(names.map(n => pts(m([[-1, 0, 5, 6]]), n)[0]), [-1, 0, 5, 6]));
 
+test('Swapybara is voor 4 tot 8 spelers', () => assert.deepEqual([G.minPlayers, G.maxPlayers], [4, 8]));
+
 test('twee keer achter elkaar 6 is -1, twee keer -1 is 6; de derde keer telt weer gewoon', () => {
   const x = m([[6, -1, 2, 3], [6, -1, 2, 3], [6, -1, 2, 3]]);
   assert.deepEqual(pts(x, 'A'), [6, -1, 6]);

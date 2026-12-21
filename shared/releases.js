@@ -10,6 +10,12 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.30.1', date: '2026-12-21', title: 'Swapybara vanaf 4 spelers',
+    notes: [
+      { app: 'scores', text: 'Swapybara begin je nu met 4 tot 8 spelers. Met 3 spelers kan niet meer.', kb: 'spelscores' },
+    ],
+  },
+  {
     version: '3.30.0', date: '2026-12-21', title: 'Drie nieuwe apps: Verlanglijstje, Paklijsten en Spelscores',
     notes: [
       { app: 'hub', text: 'Er zijn drie nieuwe apps. Een beheerder zet ze aan bij Gezin → Apps, en voor kinderen per kind.' },

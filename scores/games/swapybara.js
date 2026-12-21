@@ -2,7 +2,8 @@
 //
 // Regels zoals beschreven op 999games.nl en in de reviews van brdgmz.nl, speloptafel.nl, beyondgaming.be en
 // coolesuggesties.nl (het regelboekje zelf staat niet online; geraadpleegd 21 dec 2026):
-// - 3 rondes van 3 beurten. Er is één kaart van elke waarde: -1 t/m 6. Je krijgt de waarde van je kaart als punten.
+// - 4 tot 8 spelers (zo staat het op de doos). 3 rondes van 3 beurten.
+// - Er is één kaart van elke waarde: -1 t/m 6. Je krijgt de waarde van je kaart als punten.
 // - Eindig je twee rondes achter elkaar met de 6, dan krijg je de tweede keer -1 in plaats van 6.
 // - Eindig je twee rondes achter elkaar met de -1, dan krijg je de tweede keer 6 in plaats van -1.
 //   Daarna gaat het fiche terug: een derde keer op rij telt weer gewoon.
@@ -32,7 +33,7 @@ export default {
   id: 'swapybara',
   name: 'Swapybara',
   icon: '🦫',
-  minPlayers: 3,
+  minPlayers: 4,
   maxPlayers: 8,
   rounds: ROUNDS,
   rules: [
