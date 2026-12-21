@@ -10,6 +10,16 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.30.0', date: '2026-12-21', title: 'Drie nieuwe apps: Verlanglijstje, Paklijsten en Spelscores',
+    notes: [
+      { app: 'hub', text: 'Er zijn drie nieuwe apps. Een beheerder zet ze aan bij Gezin → Apps, en voor kinderen per kind.' },
+      { app: 'wishlist', text: 'Nieuw: Verlanglijstje. Typ wat je wilt hebben voor je verjaardag of kerst. Een link, prijs of notitie kan erbij.', kb: 'verlanglijstje' },
+      { app: 'wishlist', text: 'Koop je iets voor een ander? Kies Ik koop dit. De rest ziet dat het geregeld is, maar van wie de lijst is niet.', kb: 'verlanglijstje' },
+      { app: 'packing', text: 'Nieuw: Paklijsten. Maak zoveel lijsten als je wilt, begin met een voorbeeld en vink samen af. Een lijst kan ook alleen voor jezelf zijn.', kb: 'paklijsten' },
+      { app: 'scores', text: 'Nieuw: Spelscores, te beginnen met Swapybara. Kies de kaart van iedereen; de app telt de punten en houdt bij wie het vaakst wint.', kb: 'spelscores' },
+    ],
+  },
+  {
     version: '3.29.2', date: '2026-12-14', title: 'Adres weghalen zonder de voorraad te veranderen',
     notes: [
       { app: 'eggs', text: 'Een adres weghalen laat de verkochte eieren in de voorraad staan. Uitsluiten heet nu Weghalen: uitgesloten adressen vind je onderaan Route bij Weggehaald. Daar zet je ze ook terug.', kb: 'eggs-adressen' },

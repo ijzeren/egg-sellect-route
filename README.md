@@ -14,6 +14,9 @@ De huis-gezinsapp (voorheen "familie-app"). De apps van het gezin onder één ic
 | `/rentals/` | **Verhuur** — vakantiehuis: boekingen, eigen gebruik, de aangifte van de toeristenbelasting, kosten, begroting en jaaroverzicht |
 | `/groceries/` | **Boodschappen** — één lijst voor het gezin, vaste boodschappen met een ritme en een weekmenu uit Gerechten |
 | `/lending/` | **Uitlenen** — wat het gezin uitleent of leent (en doorleent), met af en toe een herinnering; afvinken als het terug is, met historie |
+| `/wishlist/` | **Verlanglijstje** — wat ieder wil hebben voor verjaardag of kerst; de anderen kunnen "Ik koop dit" kiezen zonder dat de eigenaar het ziet |
+| `/packing/` | **Paklijsten** — paklijsten en checklists, gedeeld met het gezin of alleen voor jezelf |
+| `/scores/` | **Spelscores** — scores per spel met de eigen puntentelling; nu Swapybara |
 
 Een gezin (in de database een *team*) heeft meerdere gebruikers met een rol (beheerder, lid, kind); aansluiten gaat
 met een code. Per gezin staan apps aan of uit, per lid regel je toegang en rol in een app. Inloggen, gezin, leden,
@@ -59,6 +62,10 @@ Engels, schermteksten in het Nederlands.
 | `rentals/` | Verhuur: `app.js` (schermen, opslaan), `tax.js` (nachten, toeristenbelasting, aangifte per maand; testbaar), `year.js` (kosten per boeking, eigen gebruik, jaaroverzicht; testbaar). Eenmalige import van de oude spreadsheet: `scripts/rentals-import.mjs` (met `scripts/xlsx.mjs`). Plan en vervolg: `docs/plan-rentals.md` |
 | `groceries/` | Boodschappen: `app.js` (schermen, opslaan), `plan.js` (ingrediënten optellen, ritme, afdelingen; testbaar), `prices.js` (AH-prijzen, verpakkingen, bonus, goedkoper/gezonder; testbaar). Prijzen via de Edge Function `supabase/functions/groceries-products/` (`ah.mjs` testbaar). Plan voor AH en Picnic: [`docs/plan-groceries.md`](docs/plan-groceries.md) |
 | `lending/` | Uitlenen: `app.js` (schermen, opslaan, meldingen aan/uit), `plan.js` (soort, herinneringen, volgorde, tegel; testbaar). Meldingen via de functie `push` (`prefs.lend` in `push_subscriptions`) |
+| `shared/shell.js`, `shared/shell.css` | gedeelde schil voor kleine apps (kopbalk, meldingen onderin, "bezig"-slot, controle of de app aan staat); gebruikt door Verlanglijstje, Paklijsten en Spelscores |
+| `wishlist/` | Verlanglijstje: `app.js` (schermen, opslaan), `plan.js` (lijsten, prijs, link, delen; testbaar) |
+| `packing/` | Paklijsten: `app.js` (schermen, afvinken), `plan.js` (kopjes, voortgang, invoer splitsen, voorbeeldlijsten; testbaar) |
+| `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` met puntentelling, testbaar) |
 | `sw.js` | offline werken en updates voor alles; **verhoog `VERSION` bij elke wijziging** en zet nieuwe bestanden in `ASSETS` |
 | `config.js` | koppeling met Supabase (leeg = alleen op deze telefoon) |
 | `manifest.webmanifest`, `icon-*.png` | naam en icoon op het beginscherm |

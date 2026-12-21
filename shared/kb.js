@@ -601,6 +601,57 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Iets per ongeluk ingevoerd? Open het en kies <b>Verwijderen</b>. Dat komt niet in de historie.</p>
 <p>De gezinsbeheerder kan bij <b>Instellingen → Functies</b> Herinneringen en Doorlenen uitzetten of eerst op Test zetten.</p>`,
   },
+  {
+    slug: 'verlanglijstje', app: 'wishlist', title: 'Verlanglijstje: wat je wilt hebben', updated: '2026-12-21', version: '3.30.0',
+    body: `<p>In <b>Verlanglijstje</b> onthoud je wat je graag wilt hebben. De anderen in je gezin zien je lijst. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Iets op je lijst zetten</h3>
+<ol><li>Typ bij <b>Ik wil graag…</b> wat je wilt hebben en tik op <b>＋</b>. Dat is alles.</li>
+<li>Wil je er meer bij? Tik op de wens. Je kunt een prijs, een link en een notitie invullen, en kiezen of het voor je verjaardag of voor kerst is.</li></ol>
+<p>Gekregen? Tik op het rondje. De wens gaat van je lijst en blijft bewaard bij <b>Gekregen</b>.</p>
+<h3>Ik koop dit</h3>
+<p>Open bij <b>Van de anderen</b> de lijst van iemand. Koop jij iets? Tik op <b>Ik koop dit</b>. De anderen zien dat het geregeld is, dus niemand koopt het dubbel.</p>
+<ul><li>Van wie de lijst is, ziet dit nooit. Ook een beheerder niet bij zijn eigen lijst.</li>
+<li>Bij je eigen lijst zie jij dus ook niets. Dat is geen fout, dat is een verrassing.</li>
+<li>Toch niet? Tik op <b>Toch niet</b>. Dan is de wens weer vrij.</li>
+<li>Log je in op de telefoon van een ander, dan ziet die natuurlijk wel wat jij ziet.</li></ul>
+<h3>Iemand zonder account</h3>
+<p>Kies <b>Lijst voor iemand zonder account</b> en vul een naam in. Iedereen in het gezin met deze app kan die lijst aanpassen en ziet ook wie wat koopt. Zo'n lijst is dus niet geheim voor wie meekijkt.</p>
+<h3>Delen met opa en oma</h3>
+<p>Met <b>Deel deze lijst als bericht</b> stuur je de lijst als tekst, bijvoorbeeld in WhatsApp. Er staat niet in wat al geregeld is.</p>`,
+  },
+  {
+    slug: 'paklijsten', app: 'packing', title: 'Paklijsten: samen inpakken', updated: '2026-12-21', version: '3.30.0',
+    body: `<p>In <b>Paklijsten</b> maak je lijsten om af te vinken, voor een vakantie of iets anders. Je kunt meer lijsten naast elkaar hebben. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Een lijst maken</h3>
+<ol><li>Tik op <b>＋ Nieuwe lijst</b> en geef hem een naam. Een vertrekdatum mag, maar hoeft niet.</li>
+<li>Kies bij <b>Beginnen met</b> een lege lijst, een voorbeeld (zoals Zomervakantie of Kamperen) of een kopie van een eerdere lijst.</li>
+<li>Tik op <b>Maak</b>.</li></ol>
+<h3>Delen met het gezin</h3>
+<p>Staat <b>Delen met het gezin</b> aan, dan ziet iedereen met de app de lijst en kan iedereen toevoegen en afvinken. Zet je het uit, dan zie alleen jij de lijst. Alleen wie de lijst maakte, kan dit veranderen.</p>
+<h3>Dingen toevoegen</h3>
+<ul><li>Typ wat er mee moet en tik op <b>＋</b>. Met komma's ertussen voeg je er meer tegelijk toe. Een lijstje uit een andere app plakken kan ook.</li>
+<li>Onder het invoerveld kies je het kopje, bijvoorbeeld Kleding. Een naam kan ook: zo pakt ieder zijn eigen deel in.</li>
+<li>Tik op een ding om het te wijzigen of van de lijst te halen.</li></ul>
+<h3>Klaar en volgende keer</h3>
+<p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
+  },
+  {
+    slug: 'spelscores', app: 'scores', title: 'Spelscores: Swapybara bijhouden', updated: '2026-12-21', version: '3.30.0',
+    body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. We beginnen met <b>Swapybara</b>. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Een potje spelen</h3>
+<ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen. Een gast voeg je toe met <b>Andere naam</b>.</li>
+<li>Tik na elke ronde op <b>Ronde invullen</b> en kies per speler de kaart waarmee die eindigt.</li>
+<li>Na drie rondes zie je wie er wint. Met <b>Nog een potje</b> begin je opnieuw met dezelfde spelers.</li></ol>
+<h3>Zo telt de app Swapybara</h3>
+<ul><li>Je krijgt de punten van je kaart: -1 tot en met 6.</li>
+<li>Twee rondes achter elkaar de 6? De tweede keer krijg je -1.</li>
+<li>Twee rondes achter elkaar de -1? De tweede keer krijg je 6.</li>
+<li>Wie met de 0 eindigt, ruilt eerst met iemand naar keuze. Vul de kaarten in na die ruil.</li>
+<li>Gelijk? Dan wint de hoogste kaart in de laatste ronde.</li></ul>
+<p>Tussen de rondes zie je waar je op moet letten, bijvoorbeeld wie het fiche van de 6 heeft.</p>
+<h3>Foutje of stand</h3>
+<p>Een ronde verkeerd ingevuld? Tik in de tabel op <b>R1</b>, <b>R2</b> of <b>R3</b> en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
+  },
 ];
 
 export const kbBySlug = slug => KB.find(a => a.slug === slug);

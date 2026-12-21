@@ -1,0 +1,19 @@
+/* Spelscores — bovenop shared/theme.css, ui.css en shell.css. */
+body{--tint:var(--green)}
+.board{width:100%;border-collapse:collapse;background:var(--cell);border-radius:12px;overflow:hidden;table-layout:fixed;font-variant-numeric:tabular-nums}
+.board th,.board td{padding:10px 4px;text-align:center;border-bottom:.5px solid var(--sep);font-weight:400}
+.board thead th{font-size:.765rem;color:var(--label2)}
+.board thead button{width:100%;min-height:32px;color:var(--tint);font-weight:600}
+.board tr>:first-child{width:38%;text-align:left;padding-left:14px;overflow-wrap:anywhere}
+.board tbody th{font-weight:500}
+.board .tot{font-weight:700}
+.board tr:last-child>*{border-bottom:0}
+.board small{display:block;color:var(--label2);font-size:.7rem}
+.cards{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.cards button{min-height:42px;border-radius:8px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
+.cards button.used{opacity:.35}
+.cards button[aria-pressed=true]{background:var(--tint);color:var(--on-tint);opacity:1}
+.win{text-align:center}
+.win .big{font-size:2.6rem;line-height:1.2}
+.rules{padding-left:20px;margin:0;line-height:1.45}
+.rules li{margin:4px 0}

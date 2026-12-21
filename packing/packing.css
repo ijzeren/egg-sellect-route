@@ -1,0 +1,10 @@
+/* Paklijsten — bovenop shared/theme.css, ui.css en shell.css. */
+body{--tint:var(--blue)}
+:root[data-theme=dark] body{--on-tint:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body{--on-tint:#fff}}
+.done .tt{color:var(--label2);text-decoration:line-through}
+.bar{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin:4px 0 14px}
+.bar i{display:block;height:100%;background:var(--green);transition:width .25s}
+.cell .bar{height:5px;margin:7px 0 0}
+.sect{font-size:.94rem;width:100%;margin:-4px 0 12px}
+.sect .segc{overflow:hidden}

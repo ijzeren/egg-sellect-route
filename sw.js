@@ -1,11 +1,11 @@
 // Service worker van de familie-app (hub + alle apps eronder): offline werken en updates.
 // BIJ ELKE UPDATE: verhoog VERSION (en APP_VERSION in eggs/index.html als Egg-sellent verandert).
 // Nieuw bestand toegevoegd? Zet het in ASSETS, anders werkt het niet offline.
-const VERSION = '3.29.2';
+const VERSION = '3.30.0';
 const CACHE = 'familie-' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './icon-180.png', './icon-192.png', './icon-512.png',
-  './shared/theme.css', './shared/ui.css', './shared/nozoom.js', './shared/features.js', './shared/app-settings.js', './shared/family.js', './shared/apps.js', './shared/releases.js', './shared/kb.js', './hub/app.js',
+  './shared/theme.css', './shared/ui.css', './shared/nozoom.js', './shared/features.js', './shared/app-settings.js', './shared/family.js', './shared/shell.js', './shared/shell.css', './shared/apps.js', './shared/releases.js', './shared/kb.js', './hub/app.js',
   './eggs/', './eggs/index.html',
   './training/', './training/index.html', './training/training.css', './training/app.js', './training/program.js', './training/health.js',
   './training/programs.js', './training/sports/pilates/index.js', './training/sports/pilates/data.js', './training/sports/pilates/guide.js',
@@ -16,6 +16,9 @@ const ASSETS = [
   './rentals/', './rentals/index.html', './rentals/rentals.css', './rentals/app.js', './rentals/tax.js', './rentals/year.js',
   './groceries/', './groceries/index.html', './groceries/groceries.css', './groceries/app.js', './groceries/plan.js', './groceries/prices.js',
   './lending/', './lending/index.html', './lending/lending.css', './lending/app.js', './lending/plan.js',
+  './wishlist/', './wishlist/index.html', './wishlist/wishlist.css', './wishlist/app.js', './wishlist/plan.js',
+  './packing/', './packing/index.html', './packing/packing.css', './packing/app.js', './packing/plan.js',
+  './scores/', './scores/index.html', './scores/scores.css', './scores/app.js', './scores/plan.js', './scores/games/index.js', './scores/games/swapybara.js',
 ];
 
 self.addEventListener('install', (e) => {

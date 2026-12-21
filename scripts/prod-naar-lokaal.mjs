@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 
 // Tabellen met team_id die bewust NIET worden gekopieerd (tests/copy-script.test.mjs bewaakt dat elke
 // tabel van een gezin óf gekopieerd óf hier genoemd wordt).
-export const SKIP = ['push_subscriptions', 'team_digest', 'team_invites'];
+export const SKIP = ['push_subscriptions', 'team_digest', 'team_invites', 'wish_claims'];
 // Algemene tabellen (zonder gezin) die wel worden overgenomen.
 export const GLOBAL = { platform_apps: 'app', faq: 'id' };
 

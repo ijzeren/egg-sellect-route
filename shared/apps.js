@@ -10,6 +10,9 @@ import { ratingOf, fmtStars } from '../recipes/recipe.js';
 import { dayItems, dueSoon, kindOf, externalItems } from '../agenda/plan.js';
 import { isStay, nights, declarationDue } from '../rentals/tax.js';
 import { tileStatus as lendTile } from '../lending/plan.js';
+import { tileStatus as wishTile } from '../wishlist/plan.js';
+import { tileStatus as packTile } from '../packing/plan.js';
+import { tileStatus as scoreTile } from '../scores/plan.js';
 import './features.js';
 
 const DSH = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -193,6 +196,40 @@ export const APPS = [
       const d = account && account.teamId ? storage.get('lending', `${account.teamId}:data`) : null;
       if (!d) return { line: 'Uitgeleend en geleend', sub: '' };
       return lendTile(d.items || [], account.userId, today, featOn(account, storage, 'lending', 'reminders'));
+    },
+  },
+  {
+    id: 'wishlist',
+    name: 'Verlanglijstje',
+    route: 'wishlist/',
+    icon: '🎁',
+    about: 'Onthoud wat je wilt hebben voor je verjaardag of kerst. De anderen zien je lijst.',
+    // Uit de kopie op de telefoon (wishlist/app.js). Nooit iets over wat al gekocht is.
+    status({ account, storage }) {
+      const d = account && account.teamId ? storage.get('wishlist', `${account.teamId}:data`) : null;
+      return wishTile((d && d.wishes) || [], account && account.userId);
+    },
+  },
+  {
+    id: 'packing',
+    name: 'Paklijsten',
+    route: 'packing/',
+    icon: '🧳',
+    about: 'Paklijsten en checklists voor vakanties, samen afvinken met het gezin.',
+    status({ today, account, storage }) {
+      const d = account && account.teamId ? storage.get('packing', `${account.teamId}:data`) : null;
+      return packTile((d && d.lists) || [], today);
+    },
+  },
+  {
+    id: 'scores',
+    name: 'Spelscores',
+    route: 'scores/',
+    icon: '🎲',
+    about: 'Scores bijhouden bij spelletjes, met de telling van het spel zelf. Nu met Swapybara.',
+    status({ account, storage }) {
+      const d = account && account.teamId ? storage.get('scores', `${account.teamId}:data`) : null;
+      return scoreTile((d && d.matches) || []);
     },
   },
 ];

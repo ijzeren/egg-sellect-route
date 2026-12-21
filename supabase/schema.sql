@@ -2224,3 +2224,205 @@ begin
 end $$;
 drop trigger if exists push_prefs_merge on public.push_subscriptions;
 create trigger push_prefs_merge before update on public.push_subscriptions for each row execute function public.push_prefs_merge();
+
+-- ---------- Verlanglijstje (Thuis, v3.30) ----------
+-- wishes       één wens. user_id = van welk gezinslid (die beheert zijn eigen lijst); of for_name = naam van iemand
+--              zonder eigen account (dan beheert iedereen met de app die lijst). Precies één van de twee.
+--              occasion = '' (maakt niet uit), 'birthday' of 'xmas'. received_at = gekregen (blijft in de historie).
+-- wish_claims  "ik koop dit": één koper per wens. Wie de wens op zijn eigen lijst heeft, krijgt dit NOOIT te zien, ook
+--              een beheerder niet. Daarom een aparte tabel: een claim verandert niets aan de wens (ook updated_at niet).
+create table if not exists public.wishes (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  for_name text not null default '' check (length(for_name) <= 40),
+  title text not null check (length(trim(title)) between 1 and 100),
+  note text not null default '' check (length(note) <= 300),
+  url text not null default '' check (url = '' or (length(url) <= 1000 and url ~* '^https?://')),
+  price_cents int check (price_cents is null or price_cents between 0 and 100000000),
+  occasion text not null default '' check (occasion in ('', 'birthday', 'xmas')),
+  received_at timestamptz,
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint wishes_owner check ((user_id is not null) <> (trim(for_name) <> ''))
+);
+create index if not exists wishes_team on public.wishes(team_id) where not deleted;
+create table if not exists public.wish_claims (
+  wish_id uuid primary key references public.wishes(id) on delete cascade,
+  team_id uuid not null references public.teams(id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create or replace function public.wish_touch() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.team_id := old.team_id; new.user_id := old.user_id; new.for_name := old.for_name;
+    new.created_by := old.created_by; new.created_at := old.created_at;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists wish_touch on public.wishes;
+create trigger wish_touch before insert or update on public.wishes for each row execute function public.wish_touch();
+-- Mag de ingelogde gebruiker zien en kiezen wie deze wens koopt? Nooit bij je eigen wens.
+create or replace function public.wish_can_claim(p_wish uuid, p_team uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from wishes w where w.id = p_wish and w.team_id = p_team
+    and w.user_id is distinct from auth.uid() and public.has_app(w.team_id, 'wishlist'));
+$$;
+revoke all on function public.wish_can_claim(uuid, uuid) from public, anon;
+grant execute on function public.wish_can_claim(uuid, uuid) to authenticated;
+-- Wie het gezin verlaat, koopt ook niets meer: die wensen zijn weer vrij.
+create or replace function public.wish_member_left() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from wish_claims where team_id = old.team_id and user_id = old.user_id;
+  return old;
+end $$;
+drop trigger if exists wish_member_left on public.team_members;
+create trigger wish_member_left after delete on public.team_members for each row execute function public.wish_member_left();
+
+alter table public.wishes enable row level security;
+alter table public.wish_claims enable row level security;
+drop policy if exists wishes_read on public.wishes;
+create policy wishes_read on public.wishes for select using (public.has_app(team_id, 'wishlist'));
+drop policy if exists wishes_insert on public.wishes;
+create policy wishes_insert on public.wishes for insert
+  with check (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null));
+drop policy if exists wishes_update on public.wishes;
+create policy wishes_update on public.wishes for update
+  using (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null))
+  with check (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null));
+drop policy if exists claims_read on public.wish_claims;
+create policy claims_read on public.wish_claims for select using (public.wish_can_claim(wish_id, team_id));
+drop policy if exists claims_insert on public.wish_claims;
+create policy claims_insert on public.wish_claims for insert
+  with check (user_id = auth.uid() and public.wish_can_claim(wish_id, team_id));
+drop policy if exists claims_delete on public.wish_claims;
+create policy claims_delete on public.wish_claims for delete using (user_id = auth.uid() and public.wish_can_claim(wish_id, team_id));
+revoke all on public.wishes, public.wish_claims from anon, authenticated;
+grant select, insert, update on public.wishes to authenticated;
+grant select, insert, delete on public.wish_claims to authenticated;
+grant select, insert, update, delete on public.wishes, public.wish_claims to service_role;
+
+-- ---------- Paklijsten (Thuis, v3.30) ----------
+-- pack_lists  een paklijst of checklist. shared = het hele gezin (met de app) ziet hem en vinkt mee; anders alleen de
+--             maker. on_date = vertrek (optioneel). archived_at = klaar: weg uit de lijst, wel bewaard.
+-- pack_items  wat erop staat, met een kopje (section) en afgevinkt door wie en wanneer.
+create table if not exists public.pack_lists (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  name text not null check (length(trim(name)) between 1 and 60),
+  on_date date,
+  shared boolean not null default true,
+  archived_at timestamptz,
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists pack_lists_team on public.pack_lists(team_id) where not deleted;
+create table if not exists public.pack_items (
+  id uuid primary key default gen_random_uuid(),
+  list_id uuid not null references public.pack_lists(id) on delete cascade,
+  team_id uuid not null references public.teams(id) on delete cascade,
+  title text not null check (length(trim(title)) between 1 and 100),
+  section text not null default '' check (length(section) <= 40),
+  sort int not null default 0,
+  done_at timestamptz,
+  done_by uuid references auth.users(id) on delete set null,
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists pack_items_list on public.pack_items(list_id) where not deleted;
+create or replace function public.pack_can_see(p_list uuid, p_team uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from pack_lists l where l.id = p_list and l.team_id = p_team
+    and (l.shared or l.created_by = auth.uid()) and public.has_app(l.team_id, 'packing'));
+$$;
+revoke all on function public.pack_can_see(uuid, uuid) from public, anon;
+grant execute on function public.pack_can_see(uuid, uuid) to authenticated;
+-- Gezin en maker blijven; alleen de maker bepaalt of het gezin de lijst ziet.
+create or replace function public.pack_list_touch() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.shared <> old.shared and auth.uid() is not null and auth.uid() is distinct from old.created_by then
+      raise exception 'Alleen wie de lijst maakte, kan het delen aan- of uitzetten';
+    end if;
+    -- (created_by leeg maken mag: dat doet de database als een account wordt verwijderd)
+    new.team_id := old.team_id; new.created_at := old.created_at;
+    if new.created_by is not null then new.created_by := old.created_by; end if;
+  elsif auth.uid() is not null then new.created_by := auth.uid();
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists pack_list_touch on public.pack_lists;
+create trigger pack_list_touch before insert or update on public.pack_lists for each row execute function public.pack_list_touch();
+-- Afvinken: tijd van de server en wie het deed.
+create or replace function public.pack_item_touch() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.team_id := old.team_id; new.list_id := old.list_id; new.created_at := old.created_at;
+    if new.done_at is not null and old.done_at is null then new.done_at := now(); new.done_by := auth.uid(); end if;
+  end if;
+  if new.done_at is null then new.done_by := null; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists pack_item_touch on public.pack_items;
+create trigger pack_item_touch before insert or update on public.pack_items for each row execute function public.pack_item_touch();
+alter table public.pack_lists enable row level security;
+alter table public.pack_items enable row level security;
+drop policy if exists team_data on public.pack_lists;
+create policy team_data on public.pack_lists for all
+  using (public.has_app(team_id, 'packing') and (shared or created_by = auth.uid()))
+  with check (public.has_app(team_id, 'packing') and (shared or created_by = auth.uid()));
+drop policy if exists team_data on public.pack_items;
+create policy team_data on public.pack_items for all
+  using (public.pack_can_see(list_id, team_id)) with check (public.pack_can_see(list_id, team_id));
+revoke all on public.pack_lists, public.pack_items from anon, authenticated;
+grant select, insert, update on public.pack_lists, public.pack_items to authenticated;
+grant select, insert, update, delete on public.pack_lists, public.pack_items to service_role;
+
+-- ---------- Spelscores (Thuis, v3.30) ----------
+-- score_matches  één potje. game = id van het spel (scores/games/<id>.js kent de regels en de puntentelling);
+--                players = [{ id, name, user_id|null }] (ook gasten); rounds = per ronde wat er is ingevuld, in de vorm
+--                van dat spel (Swapybara: { cards: { <speler>: -1..6 } }). Punten staan er niet in: die rekent de app uit.
+--                finished_at = uitgespeeld. Nieuw spel = nieuwe module, geen databasewijziging.
+create table if not exists public.score_matches (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  game text not null check (game ~ '^[a-z][a-z0-9-]{1,30}$'),
+  played_on date not null default current_date,
+  players jsonb not null check (jsonb_typeof(players) = 'array' and jsonb_array_length(players) between 1 and 20),
+  rounds jsonb not null default '[]'::jsonb check (jsonb_typeof(rounds) = 'array'),
+  finished_at timestamptz,
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists score_matches_team on public.score_matches(team_id, game) where not deleted;
+create or replace function public.score_touch() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' then new.team_id := old.team_id; new.game := old.game; new.created_at := old.created_at; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists score_touch on public.score_matches;
+create trigger score_touch before insert or update on public.score_matches for each row execute function public.score_touch();
+alter table public.score_matches enable row level security;
+drop policy if exists team_data on public.score_matches;
+create policy team_data on public.score_matches for all using (public.has_app(team_id, 'scores')) with check (public.has_app(team_id, 'scores'));
+revoke all on public.score_matches from anon, authenticated;
+grant select, insert, update on public.score_matches to authenticated;
+grant select, insert, update, delete on public.score_matches to service_role;

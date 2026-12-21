@@ -1,0 +1,21 @@
+/* Bij shared/shell.js: bouwstenen van de kleinere apps (Verlanglijstje, Paklijsten, Spelscores). Na shared/ui.css laden. */
+.card{background:var(--cell);border-radius:12px;padding:16px;margin:12px 0}
+.card h2{font-size:1.06rem;font-weight:700;margin:0 0 4px}
+.card p+p{margin-top:6px}
+.cell.item{align-items:flex-start;gap:10px}
+.cell.item .tx{text-align:left;color:var(--label);min-width:0}
+.check{width:26px;height:26px;border-radius:50%;border:2px solid var(--label3);flex:none;position:relative}
+.check::before{content:"";position:absolute;inset:-10px} /* groter raakvlak */
+.check[aria-checked=true]{background:var(--tint);border-color:var(--tint)}
+.check[aria-checked=true]::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid var(--on-tint);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.btn.small-btn{min-height:40px;padding:8px 10px;font-size:.94rem;width:auto}
+.add{display:flex;gap:8px;margin:8px 0 12px}
+.add input,.add select{flex:1;min-width:0;border:0;background:var(--cell);border-radius:12px;padding:12px 14px;font-size:1rem;min-height:48px}
+.add input:focus{outline:2px solid var(--tint)}
+.add .btn{width:52px;min-height:48px;padding:0;flex:none;font-size:1.3rem}
+.cell.field select{color:var(--label2);text-align:right;max-width:60%}
+.cell.field input[type=date]{min-height:2.2em;color:var(--label)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:8px 14px;border-radius:99px;background:var(--fill);font-size:.94rem;max-width:100%;overflow-wrap:anywhere}
+.chip[aria-pressed=true]{background:var(--tint);color:var(--on-tint);font-weight:600}
+#toast .undo{margin-left:10px;color:#fff;font-weight:700;text-decoration:underline;min-height:32px}

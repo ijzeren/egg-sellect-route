@@ -370,6 +370,25 @@ Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond e
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
 
+## Nieuwe apps Verlanglijstje, Paklijsten en Spelscores (v3.30.0)
+Doe dit **vóór** je v3.30.0 pusht. Alleen nieuwe tabellen; bestaande gegevens veranderen niet.
+
+1. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
+   Nieuw: `wishes` en `wish_claims` (verlanglijstje, en wie wat koopt), `pack_lists` en `pack_items` (paklijsten),
+   `score_matches` (potjes), met hun triggers en de functies `wish_can_claim` en `pack_can_see`.
+   Controle: `select count(*) from wishes, pack_lists, score_matches;` → 0, zonder fout.
+2. Na de push: een gezinsbeheerder zet de apps aan bij **Gezin → Apps** (kinderen per kind).
+
+Wie wat koopt (`wish_claims`) is nooit leesbaar voor wie de wens op zijn lijst heeft; `scripts/prod-naar-lokaal.mjs`
+kopieert die tabel daarom ook niet. Wie de database zelf beheert, kan het met SQL wel zien.
+
+**Terug:** `git revert` is genoeg; de tabellen mogen blijven.
+
+Getest op een lokale Postgres 16 (21 dec 2026): `schema.sql` twee keer achter elkaar zonder fouten; de eigenaar van een
+wens (ook als beheerder) ziet geen `wish_claims` en krijgt bij zelf kiezen altijd dezelfde fout, of de wens nu al gekozen is
+of niet; een kind zonder toegang en iemand buiten het gezin zien niets; een lijst die niet gedeeld is, is alleen voor de maker.
+Niet getest tegen een kopie van productie (`scripts/prod-naar-lokaal.mjs`).
+
 ## Voorraad: vaste tijdstippen en adres weghalen (v3.29.2)
 Doe dit **vóór** je v3.29.2 pusht. Alleen nieuwe kolommen en een trigger; bestaande gegevens veranderen niet en de app
 rekent nog precies zoals v3.29.1 (voorbereiding op de eenvoudige voorraad, R2).
