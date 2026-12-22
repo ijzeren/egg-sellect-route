@@ -65,7 +65,7 @@ Engels, schermteksten in het Nederlands.
 | `shared/shell.js`, `shared/shell.css` | gedeelde schil voor kleine apps (kopbalk, meldingen onderin, "bezig"-slot, controle of de app aan staat); gebruikt door Verlanglijstje, Paklijsten en Spelscores |
 | `wishlist/` | Verlanglijstje: `app.js` (schermen, opslaan), `plan.js` (lijsten, prijs, link, delen; testbaar) |
 | `packing/` | Paklijsten: `app.js` (schermen, afvinken), `plan.js` (kopjes, voortgang, invoer splitsen, voorbeeldlijsten; testbaar) |
-| `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` per ronde, `bokkenschieten.js` met een vrij aantal rondes, `yahtzee.js` met een scorekaart, `tally.js` voor spellen met één telling aan het eind, `quick.js` losse uitslag; testbaar). Wie meetelt in de familiestand en de factor: `team_apps.settings.people` (alleen de gezinsbeheerder) |
+| `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` per ronde, `bokkenschieten.js` met een vrij aantal rondes, `yahtzee.js` met een scorekaart, `tally.js` voor spellen met één telling aan het eind, `quick.js` losse uitslag; testbaar). Wie meetelt in de familiestand en de factor: `team_apps.settings.people`, winstpunten per spel: `settings.points` (alleen de gezinsbeheerder) |
 | `sw.js` | offline werken en updates voor alles; **verhoog `VERSION` bij elke wijziging** en zet nieuwe bestanden in `ASSETS` |
 | `config.js` | koppeling met Supabase (leeg = alleen op deze telefoon) |
 | `manifest.webmanifest`, `icon-*.png` | naam en icoon op het beginscherm |

@@ -36,6 +36,7 @@ export default {
   icon: '🦫',
   minPlayers: 4,
   maxPlayers: 8,
+  minutes: 20,
   rounds: ROUNDS,
   rules: [
     'Drie rondes. Je krijgt de punten van de kaart waarmee je eindigt: -1 tot en met 6.',

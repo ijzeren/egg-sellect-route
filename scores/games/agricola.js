@@ -1,7 +1,7 @@
 // Agricola — puntentabel: ultraboardgames.com/agricola/scoring.php en spielezar.ch (spelregels, Duits), 21 dec 2026.
 import { tally } from './tally.js';
 export default tally({
-  id: 'agricola', name: 'Agricola', icon: '🐄', minPlayers: 2, maxPlayers: 5,
+  id: 'agricola', name: 'Agricola', icon: '🐄', minPlayers: 2, maxPlayers: 5, minutes: 90, time: '30 min per speler',
   fields: [
     { key: 'fields', group: 'Land', label: 'Akkers', table: [-1, -1, 1, 2, 3, 4] },
     { key: 'pastures', group: 'Land', label: 'Weiden', table: [-1, 1, 2, 3, 4] },

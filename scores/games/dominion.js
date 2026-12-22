@@ -1,7 +1,7 @@
 // Dominion — bronnen: spelregels van Rio Grande Games (Dominion2E.pdf) en thegameroom.org (Nederlands), 21 dec 2026.
 import { tally } from './tally.js';
 export default tally({
-  id: 'dominion', name: 'Dominion', icon: '👑', minPlayers: 2, maxPlayers: 6,
+  id: 'dominion', name: 'Dominion', icon: '👑', minPlayers: 2, maxPlayers: 6, minutes: 30,
   fields: [
     { key: 'estate', label: 'Landgoed', hint: '1 punt per kaart', each: 1 },
     { key: 'duchy', label: 'Hertogdom', hint: '3 punten per kaart', each: 3 },

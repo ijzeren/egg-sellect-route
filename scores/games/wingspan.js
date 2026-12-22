@@ -1,7 +1,7 @@
 // Wingspan — bron: spelregels van Stonemaier Games (Wingspan.pdf), 21 dec 2026.
 import { tally } from './tally.js';
 export default tally({
-  id: 'wingspan', name: 'Wingspan', icon: '🐦', minPlayers: 2, maxPlayers: 5,
+  id: 'wingspan', name: 'Wingspan', icon: '🐦', minPlayers: 2, maxPlayers: 5, minutes: 55, time: '40 tot 70 min',
   fields: [
     { key: 'birds', label: 'Vogels', hint: 'De punten op je vogelkaarten samen', each: 1 },
     { key: 'bonus', label: 'Bonuskaarten', hint: 'De punten samen', each: 1 },

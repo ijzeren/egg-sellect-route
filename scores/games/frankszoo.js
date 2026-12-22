@@ -47,9 +47,9 @@ export default {
   icon: '🦔',
   minPlayers: 4,
   maxPlayers: 7,
+  minutes: 60,
   rounds: MAX,
   open: true,
-  length: 'tot 19 punten',
   rules: [
     'Wie als eerste al zijn kaarten kwijt is, krijgt <b>1 punt per speler</b>. De volgende krijgt er een minder, en zo verder. De laatste krijgt <b>0</b>.',
     'De eerste ronde speel je alleen. Daarna speel je met <b>partners</b>. De app zegt wie bij wie hoort, op volgorde van de stand.',

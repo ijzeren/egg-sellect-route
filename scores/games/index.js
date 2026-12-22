@@ -1,6 +1,6 @@
 // Alle spellen van Spelscores. Een spel toevoegen = een module in deze map met dezelfde vorm als swapybara.js,
 // hieronder in de lijst, en in ASSETS in sw.js. De database hoeft niet mee te veranderen (score_matches.rounds is vrij).
-//   id, name, icon, minPlayers, maxPlayers, rounds (vast aantal), rules (regels in gewone taal, HTML),
+//   id, name, icon, minPlayers, maxPlayers, rounds (vast aantal), minutes (speelduur; bepaalt ook kort/gemiddeld/lang) en eventueel time (tekst daarvoor), rules (regels in gewone taal, HTML),
 //   tieText (uitleg als een gelijke stand toch een winnaar heeft)
 //   standing(match) → [{ player, total, place }] beste eerst, done(match), progress(match) → 'Ronde 2 van 3'
 // Er zijn twee soorten (kind):
@@ -8,13 +8,13 @@
 //   table(match) → per ronde { <speler>: { text, note } }
 //   emptyRound(match), pick(round, speler, waarde), check(match, round), input(match, round, esc, index), inputHelp
 //   reminders(match) → regels om op te letten in de volgende ronde
-//   open: true → het aantal rondes ligt niet vast (length = tekst daarvoor, rounds = hoogstens); afronden doe je zelf
+//   open: true → het aantal rondes ligt niet vast (rounds = hoogstens); afronden doe je zelf
 //   single: true → één telling aan het eind; zulke spellen maak je met tally() uit tally.js: alleen velden en regels
 //   live(match, round, esc) → { <data-live>: html } dat tijdens het typen meeloopt
 //   set(round, sleutel, tekst) → als input() tekstvelden heeft (data-k=sleutel)
 // 'sheet' — elke speler heeft een eigen scorekaart met vakjes:
-//   next(match) → speler die aan de beurt is, value(match, speler, vakje), fill(match, speler, vakje, waarde|null) en
-//   addExtra(match, speler, +1|-1) → nieuwe rounds, boxName(vakje), sheet(match, speler, open, esc) → HTML
+//   next(match) → speler die aan de beurt is, value(match, speler, vakje), fill(match, speler, vakje, waarde|null) → nieuwe rounds,
+//   turns(match, speler) → aantal beurten, boxName(vakje), sheet(match, speler, open, esc) → HTML
 import swapybara from './swapybara.js';
 import yahtzee from './yahtzee.js';
 import bokkenschieten from './bokkenschieten.js';

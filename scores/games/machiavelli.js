@@ -2,7 +2,7 @@
 // Oude en nieuwe uitgave verschillen in wanneer een stad af is (8 of 7 gebouwen) en wie wint bij gelijk; daarom kies je dat zelf.
 import { tally } from './tally.js';
 export default tally({
-  id: 'machiavelli', name: 'Machiavelli', icon: '🎭', minPlayers: 2, maxPlayers: 8,
+  id: 'machiavelli', name: 'Machiavelli', icon: '🎭', minPlayers: 2, maxPlayers: 8, minutes: 45, time: '30 tot 60 min',
   fields: [
     { key: 'districts', label: 'Waarde van je gebouwen', hint: 'Alle bouwkosten samen', each: 1 },
     { key: 'colors', label: 'Alle vijf kleuren', hint: '3 punten', flag: 3 },

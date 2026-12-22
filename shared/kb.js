@@ -636,7 +636,7 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
   },
   {
-    slug: 'spelscores', app: 'scores', title: 'Spelscores: punten bijhouden per spel', updated: '2026-12-21', version: '3.34.0',
+    slug: 'spelscores', app: 'scores', title: 'Spelscores: punten bijhouden per spel', updated: '2026-12-22', version: '3.35.0',
     body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b>, <b>Yahtzee</b>, <b>Bokken Schieten</b>, <b>Catan</b>, <b>Dominion</b>, <b>El Dorado</b>, <b>Carcassonne</b>, <b>Frank’s Zoo</b>, <b>Agricola</b>, <b>Machiavelli</b>, <b>Wingspan</b> en <b>Vogelvrij</b>. Van andere spellen leg je een <b>Losse uitslag</b> vast. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Een potje Swapybara</h3>
 <ol><li>Tik bij <b>Nieuw potje</b> op Swapybara en kies wie er meedoen: 4 tot 8 spelers. Een gast voeg je toe met <b>Andere naam</b>.</li>
@@ -652,9 +652,10 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <h3>Een potje Yahtzee</h3>
 <ol><li>Tik bij <b>Nieuw potje</b> op Yahtzee en kies wie er meedoen: 2 tot 10 spelers.</li>
 <li>Bovenaan staan de spelers met hun totaal. De app laat de scorekaart zien van wie aan de beurt is.</li>
-<li>Tik op een vakje en kies de punten. Past er niets? Kies ergens 0. Daarna is de volgende speler aan de beurt.</li></ol>
+<li>Tik op een vakje en kies de punten. Past er niets? Tik op een vakje en kies <b>Wegstrepen</b>. Daarna is de volgende speler aan de beurt.</li></ol>
 <ul><li>De bonus van 35 komt er vanzelf bij, vanaf 63 punten in het bovenste deel.</li>
-<li>Heb je 50 bij Yahtzee en gooi je er nog een? Tik op <b>＋</b> bij <b>Extra Yahtzee</b> voor 100 punten, en vul daarnaast een ander vakje in.</li>
+<li>Nog een Yahtzee gegooid? Tik weer op het vakje Yahtzee en kies 100, 150 of 200. Dat telt als je beurt.</li>
+<li>Heeft iemand geen leeg vakje meer? Dan maken jullie de ronde af, en is het spel klaar. Iedereen heeft dan even vaak gegooid.</li>
 <li>Vult ieder op de eigen telefoon in? Open daar hetzelfde potje, kies je eigen naam en zet <b>Door naar de volgende speler</b> uit.</li>
 <li>Foutje? Tik op <b>Ongedaan</b>, of tik later op het vakje en kies andere punten.</li></ul>
 <h3>Een potje Bokken Schieten</h3>
@@ -677,20 +678,27 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Een ronde van Swapybara of een ander spel met rondes verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
   },
   {
-    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-21', version: '3.32.0',
+    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-22', version: '3.35.0',
     body: `<p>De <b>Familiestand</b> staat bovenaan in <b>Spelscores</b>. Alle spellen tellen mee, van dit jaar of van altijd.</p>
-<h3>Zo krijg je punten</h3>
-<ul><li>1 punt voor elk potje dat je meedoet.</li>
-<li>1 punt voor elke speler die je verslaat. Win je met vier spelers, dan krijg je dus 4 punten; de laatste krijgt er 1.</li>
-<li>Gelijk geëindigd? Dan heb je elkaar niet verslagen.</li></ul>
+<h3>Zo krijg je winstpunten</h3>
+<ul><li>De winnaar krijgt bij twee spelers 10 punten voor een kort spel, 15 voor een gemiddeld en 20 voor een lang spel. Voor elke speler meer komen er 2 punten bij.</li>
+<li>Nummer 2 krijgt 65 procent daarvan, nummer 3 45 procent, nummer 4 30 procent. Daarna wordt het steeds minder.</li>
+<li>Gelijk geëindigd? Dan krijgen jullie evenveel.</li>
+<li>We ronden altijd naar boven af.</li></ul>
+<p>Voorbeeld: een kort spel met vier volwassenen geeft 14, 10, 7 en 5 punten.</p>
 <h3>Factor voor kinderen</h3>
-<p>Een gezinsbeheerder kiest bij <b>Wie telt mee en factor</b> per persoon een factor van × 1 tot × 3. Met × 1,5 worden 2 punten er 3.
+<p>Volwassenen hebben factor 1, kinderen 1,3. Een kind dat tweede wordt in het voorbeeld, krijgt dus 12 punten in plaats van 10.
+De app herkent een kind aan de rol <b>Kind</b> in het gezin. Voor anderen kiest een gezinsbeheerder de factor bij <b>Spelers en factor</b>.
 De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor eerdere potjes.</p>
+<h3>Winstpunten aanpassen</h3>
+<ol><li>Tik onder de familiestand op <b>Winstpunten per spel</b> en kies een spel.</li>
+<li>Kies kort, gemiddeld of lang, of vul per aantal spelers in wat de winnaar krijgt. De andere plaatsen gaan vanzelf mee.</li>
+<li>Met <b>Terug naar standaard</b> draai je het terug.</li></ol>
 <p>Gezinsleden tellen vanzelf mee, gasten niet. Heeft een kind geen account? Voeg de naam toe bij <b>Iemand zonder account</b>.</p>
 <h3>Stand per spel</h3>
 <p>Elk spel heeft ook een eigen stand. Tik bij <b>Stand per spel</b> op een spel. Hier telt de factor niet mee.</p>
 <h3>Losse uitslag</h3>
-<ol><li>Tik bij <b>Nieuw potje</b> op <b>Losse uitslag</b> en vul de naam van het spel in.</li>
+<ol><li>Tik bij <b>Nieuw potje</b> op <b>Losse uitslag</b> en vul de naam van het spel in. Kies ook of het kort, gemiddeld of lang duurde.</li>
 <li>Tik de spelers aan in de volgorde van de uitslag: eerst de winnaar. Gelijk? Kies <b>Gelijk met vorige</b>.</li>
 <li>Tik op <b>Bewaar</b>. Een eerdere datum kiezen kan ook.</li></ol>`,
   },

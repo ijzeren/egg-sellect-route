@@ -40,3 +40,4 @@ span.numin{background:none}
 .total{display:flex;justify-content:space-between;gap:12px;margin:16px 0}
 .total span{min-width:0;overflow-wrap:anywhere}
 .total b{flex:none;font-variant-numeric:tabular-nums}
+.box .btn{margin-top:4px}

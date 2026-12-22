@@ -26,9 +26,9 @@ export default {
   icon: '🐐',
   minPlayers: 3,
   maxPlayers: 6,
+  minutes: 15,
   rounds: MAX,
   open: true, // aantal rondes ligt niet vast: afronden doe je zelf
-  length: '1 tot 6 rondes',
   rules: [
     'Een ronde duurt acht slagen. Na vier slagen is de heuvel af: de vier heuvelkaarten samen zijn de <b>limiet</b>.',
     'Tel na acht slagen de geiten op de kaarten die je hebt gewonnen. Elke geit is <b>1 punt</b>.',

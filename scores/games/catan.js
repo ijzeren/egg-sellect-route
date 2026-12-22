@@ -1,7 +1,7 @@
 // Catan — bron: ultraboardgames.com/catan/nl/spel-regels.php (21 dec 2026). Wie in de eigen beurt 10 punten heeft, wint.
 import { tally } from './tally.js';
 export default tally({
-  id: 'catan', name: 'Catan', icon: '🐑', minPlayers: 2, maxPlayers: 6,
+  id: 'catan', name: 'Catan', icon: '🐑', minPlayers: 2, maxPlayers: 6, minutes: 75,
   fields: [
     { key: 'villages', label: 'Dorpen', hint: '1 punt per dorp', each: 1 },
     { key: 'cities', label: 'Steden', hint: '2 punten per stad', each: 2 },

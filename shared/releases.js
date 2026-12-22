@@ -10,6 +10,17 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.35.0', date: '2026-12-22', title: 'Eerlijke winstpunten en betere Yahtzee',
+    notes: [
+      { app: 'scores', text: 'De familiestand telt nu met winstpunten. Hoe hoger je eindigt, hoe meer je krijgt. Een lang spel of meer spelers levert meer op.', kb: 'familiestand' },
+      { app: 'scores', text: 'Kinderen hebben standaard factor 1,3 en volwassenen 1. Punten ronden we altijd naar boven af.', kb: 'familiestand' },
+      { app: 'scores', text: 'Een gezinsbeheerder kan de winstpunten per spel en per aantal spelers aanpassen.', kb: 'familiestand' },
+      { app: 'scores', text: 'Bij elk spel zie je hoelang het ongeveer duurt.' },
+      { app: 'scores', text: 'Yahtzee: vakjes kun je wegstrepen, en Yahtzee kun je vaker scoren: 50, 100, 150 of 200.', kb: 'spelscores' },
+      { app: 'scores', text: 'Yahtzee stopt in de ronde waarin iemand geen leeg vakje meer heeft. Iedereen gooit even vaak.', kb: 'spelscores' },
+    ],
+  },
+  {
     version: '3.34.0', date: '2026-12-21', title: 'Wingspan en Vogelvrij in Spelscores',
     notes: [
       { app: 'scores', text: 'Nieuw: Wingspan en Vogelvrij. Vul na de laatste ronde per speler in wat die heeft; de app telt de punten.', kb: 'spelscores' },

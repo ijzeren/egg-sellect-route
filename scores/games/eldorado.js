@@ -3,7 +3,7 @@
 import { tally } from './tally.js';
 const blocks = v => /^\d+$/.test(String(v.blocks ?? '').trim()) ? +v.blocks : 0;
 export default tally({
-  id: 'eldorado', name: 'El Dorado', icon: '🗿', minPlayers: 2, maxPlayers: 4,
+  id: 'eldorado', name: 'El Dorado', icon: '🗿', minPlayers: 2, maxPlayers: 4, minutes: 45,
   fields: [
     { key: 'arrived', label: 'El Dorado bereikt', hint: 'Voor het einde van de laatste ronde', flag: 1 },
     { key: 'blocks', label: 'Blokkades', hint: 'Hoeveel heb je er gepakt?', each: 1 },

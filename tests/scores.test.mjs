@@ -64,8 +64,8 @@ test('stand over potjes, gasten op naam, tegel', () => {
 test('elk spel heeft de afgesproken vorm en werkt offline', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const g of GAMES) {
-    for (const f of ['standing', 'done', 'progress', ...(g.kind === 'sheet' ? ['next', 'value', 'fill', 'addExtra', 'boxName', 'sheet'] : ['table', 'emptyRound', 'pick', 'check', 'input', 'reminders'])]) assert.equal(typeof g[f], 'function', `${g.id}: ${f}`);
-    for (const k of ['name', 'icon', 'minPlayers', 'maxPlayers', 'rounds', 'rules', 'kind']) assert.ok(g[k], `${g.id}: ${k}`);
+    for (const f of ['standing', 'done', 'progress', ...(g.kind === 'sheet' ? ['next', 'value', 'fill', 'turns', 'boxName', 'sheet'] : ['table', 'emptyRound', 'pick', 'check', 'input', 'reminders'])]) assert.equal(typeof g[f], 'function', `${g.id}: ${f}`);
+    for (const k of ['name', 'icon', 'minPlayers', 'maxPlayers', 'rounds', 'rules', 'kind', 'minutes']) assert.ok(g[k], `${g.id}: ${k}`);
     assert.ok(existsSync(new URL(`../scores/games/${g.id}.js`, import.meta.url)));
     assert.ok(sw.includes(`./scores/games/${g.id}.js`), g.id);
   }
@@ -76,26 +76,30 @@ const put = (x, p, boxes) => Object.entries(boxes).reduce((mm, [b, v]) => ({ ...
 const FULL = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, three: 20, four: 24, full: 25, small: 30, large: 40, yahtzee: 50, chance: 22 };
 
 test('Yahtzee: bonus van 35 vanaf precies 63', () => {
-  assert.deepEqual(totals(put(y(), 'A', FULL), 'A'), { upper: 63, bonus: 35, extra: 0, lower: 211, total: 309 });
+  assert.deepEqual(totals(put(y(), 'A', FULL), 'A'), { upper: 63, bonus: 35, lower: 211, total: 309 });
   assert.equal(totals(put(y(), 'A', { ...FULL, ones: 2 }), 'A').bonus, 0);
 });
 
-test('Yahtzee: hoogst mogelijke score is 1575', () => {
-  let x = put(y(), 'A', { ones: 5, twos: 10, threes: 15, fours: 20, fives: 25, sixes: 30, three: 30, four: 30, full: 25, small: 30, large: 40, yahtzee: 50, chance: 30 });
-  for (let i = 0; i < 15; i++) x = { ...x, rounds: Y.addExtra(x, 'A', 1) };
-  assert.equal(totals(x, 'A').total, 1575);
+test('Yahtzee: vaker scoren tot 200, elke volgende kost een beurt', () => {
+  let x = put(y(), 'A', { yahtzee: 50, ones: 3 }); x = put(x, 'B', { ones: 1, twos: 2 });
+  assert.equal(Y.turns(x, 'A'), 2);
+  x = put(x, 'A', { yahtzee: 100 });
+  assert.equal(Y.turns(x, 'A'), 3); assert.equal(Y.next(x), 'B'); assert.equal(totals(x, 'A').total, 103);
+  assert.throws(() => Y.fill(x, 'A', 'yahtzee', 250));
 });
 
-test('Yahtzee: extra Yahtzee alleen met 50 in het vakje', () => {
-  let x = put(y(), 'A', { yahtzee: 0 }); x = { ...x, rounds: Y.addExtra(x, 'A', 1) };
-  assert.equal(totals(x, 'A').total, 0);
-  x = put(x, 'A', { yahtzee: 50 }); x = { ...x, rounds: Y.addExtra(x, 'A', 1) };
-  assert.equal(totals(x, 'A').total, 150);
-  assert.equal(totals(put(x, 'A', { yahtzee: null }), 'A').total, 0, 'vakje leeg: extra weg');
+test('Yahtzee: het spel stopt in de ronde dat iemand vol is, iedereen even vaak gegooid', () => {
+  const { chance, ...rest } = FULL;
+  let x = put(put(y(), 'A', FULL), 'B', { ...rest, yahtzee: 50, ones: null }); // A 13 beurten, B 11
+  assert.equal(Y.done(x), false); assert.equal(Y.progress(x), 'Laatste ronde'); assert.equal(Y.next(x), 'B');
+  x = put(x, 'B', { yahtzee: 150 }); // B 13 beurten, met twee lege vakjes
+  assert.equal(Y.done(x), true);
+  const z2 = put(put(y(), 'A', { ...FULL, yahtzee: 100 }), 'B', FULL); // B vol na 13, A al 14: niet nog een ronde
+  assert.equal(Y.done(z2), true);
 });
 
 test('Yahtzee: alleen punten die kunnen; 0 telt als ingevuld', () => {
-  for (const [b, v] of [['full', 24], ['threes', 4], ['chance', 0], ['three', 31], ['x', 1]]) assert.throws(() => Y.fill(y(), 'A', b, v), undefined, `${b} ${v}`);
+  for (const [b, v] of [['full', 24], ['threes', 4], ['yahtzee', 75], ['three', 31], ['x', 1]]) assert.throws(() => Y.fill(y(), 'A', b, v), undefined, `${b} ${v}`);
   const x = put(y(), 'A', { full: 0 });
   assert.equal(Y.value(x, 'A', 'full'), 0); assert.equal(Y.value(x, 'B', 'full'), null);
   assert.equal(Y.next(x), 'B'); assert.equal(Y.next(put(x, 'B', { ones: 1 })), 'A');
@@ -104,7 +108,7 @@ test('Yahtzee: alleen punten die kunnen; 0 telt als ingevuld', () => {
 test('Yahtzee: klaar als alles vol is, gelijk is samen gewonnen, kaart van een ander blijft staan', () => {
   const x = put(put(y(), 'A', FULL), 'B', FULL);
   assert.equal(Y.done(x), true); assert.equal(Y.done(put(x, 'B', { chance: null })), false);
-  assert.equal(Y.progress(put(x, 'B', { chance: null })), 'Beurt 13 van 13');
+  assert.equal(Y.progress(put(x, 'B', { chance: null })), 'Laatste ronde');
   assert.deepEqual(R.winners(x).map(p => p.id), ['A', 'B']);
   assert.equal(totals(put(x, 'B', { chance: 5 }), 'A').total, 309);
   assert.match(R.tileStatus([{ ...x, finished_at: 'x' }]).line, /^A en B wonnen Yahtzee$/);
@@ -153,22 +157,34 @@ test('losse uitslag: volgorde, gelijk, en terug om te wijzigen', () => {
   assert.deepEqual(R.titles([x, quick('uno', [{ player: P1 }, { player: P2 }])]).slice(0, 2), ['Uno', 'Swapybara']);
 });
 
-test('familiestand: meedoen plus verslagen spelers, keer de factor', () => {
-  const ms = [quick('Uno', [{ player: P1 }, { player: P2 }, { player: P3 }]), quick('Uno', [{ player: P2 }, { player: P1 }], { played_on: '2025-05-01' })];
-  const mem = [{ user_id: 'uo', name: 'Ouder' }];
-  assert.deepEqual(R.family(ms, mem, {}).map(r => [r.name, r.points]), [['Ouder', 4]], 'gasten tellen niet vanzelf mee');
-  const people = { 'n:kind': { name: 'Kind', on: true, factor: 1.5 } };
-  assert.deepEqual(R.family(ms, mem, people).map(r => [r.name, r.points, r.won, r.played, r.place]), [['Kind', 6, 1, 2, 1], ['Ouder', 4, 1, 2, 2]]);
-  assert.deepEqual(R.family(ms, mem, people, '2026-01-01').map(r => [r.name, r.points]), [['Ouder', 3], ['Kind', 3]], 'alleen dit jaar, gelijk: zelfde punten');
-  assert.deepEqual(R.family(ms, mem, { ...people, 'u:uo': { on: false } }).map(r => r.name), ['Kind']);
-  assert.equal(R.personOf({ 'n:kind': { on: true, factor: 99 } }, P2).factor, 1, 'onbekende factor telt niet');
-  assert.ok(R.people([], mem, people).some(p => p.name === 'Kind'), 'naam uit de instelling is te kiezen');
+test('winstpunten: soort spel, aantal spelers, plaats en factor, altijd naar boven', () => {
+  const C = gameOf('catan'), S = gameOf('swapybara');
+  assert.deepEqual([R.winPoints({}, S, 4), R.winPoints({}, gameOf('wingspan'), 4), R.winPoints({}, C, 4)], [14, 19, 24]);
+  assert.deepEqual([1, 2, 3, 4].map(p => R.award(14, p)), [14, 10, 7, 5]);
+  assert.equal(R.award(14, 2, 1.3), 12); assert.equal(R.award(10, 1, 1.1), 11, 'geen afrondfout'); assert.equal(R.award(10, 12), 1);
+  const set = { catan: { size: 'short', win: { 4: 30 } } };
+  assert.deepEqual([R.winPoints(set, C, 4), R.winPoints(set, C, 3)], [30, 12]);
+  for (let w = 10; w <= 40; w++) for (let p = 1; p < 7; p++) assert.ok(R.award(w, p + 1, R.CHILD) <= R.award(w, p) , `kind op ${p + 1} niet boven volwassene op ${p} bij ${w}`);
+  for (let w = 10; w <= 40; w++) assert.ok(R.award(w, 2, R.CHILD) < w, 'winnen levert altijd meer op');
 });
 
-test('familiestand: gelijk is niet verslagen, en elk spel telt mee', () => {
-  const x = quick('Uno', [{ player: P1 }, { player: { name: 'X', user_id: 'x' }, tie: true }]);
-  assert.deepEqual(R.family([x], [], {}).map(r => r.points), [1, 1]);
-  assert.equal(R.family([m([[6, 2, 3, 4], [5, 2, 3, 4], [6, 2, 3, 4]])], [], {})[0].points, 4, 'Swapybara: A verslaat alle drie');
+test('factor: volwassene 1, kind 1,3, instelling gaat voor', () => {
+  const roles = R.rolesOf([{ user_id: 'uk', role: 'child' }, { user_id: 'uo', role: 'admin' }]), kid = { name: 'K', user_id: 'uk' };
+  assert.deepEqual([R.personOf({}, kid, roles).factor, R.personOf({}, P1, roles).factor], [1.3, 1]);
+  assert.equal(R.personOf({ 'u:uk': { factor: 1 } }, kid, roles).factor, 1);
+  assert.equal(R.personOf({ 'u:uk': { on: true } }, kid, roles).factor, 1.3, 'alleen aanzetten verandert de factor niet');
+  assert.equal(R.personOf({ 'n:kind': { on: true, factor: 1.25 } }, P2).factor, 1.3, 'oude keuze 1,25');
+  assert.equal(R.personOf({ 'n:kind': { on: true, factor: 99 } }, P2).factor, 1);
+});
+
+test('familiestand: winstpunten opgeteld, gasten niet vanzelf, periode', () => {
+  const ms = [quick('Uno', [{ player: P1 }, { player: P2 }, { player: P3 }]), quick('Uno', [{ player: P2 }, { player: P1 }], { played_on: '2025-05-01' })]; // gemiddeld: 17 en 15
+  const mem = [{ user_id: 'uo', name: 'Ouder', role: 'admin' }], people = { 'n:kind': { name: 'Kind', on: true, factor: 1.3 } };
+  assert.deepEqual(R.family(ms, mem, {}, {}).map(r => [r.name, r.points]), [['Ouder', 27]]);
+  assert.deepEqual(R.family(ms, mem, people, {}).map(r => [r.name, r.points, r.won, r.played, r.place]), [['Kind', 35, 1, 2, 1], ['Ouder', 27, 1, 2, 2]]);
+  assert.deepEqual(R.family(ms, mem, people, {}, '2026-01-01').map(r => [r.name, r.points]), [['Ouder', 17], ['Kind', 15]]);
+  assert.ok(R.people([], mem, people).some(p => p.name === 'Kind'), 'naam uit de instelling is te kiezen');
+  assert.deepEqual(R.family([quick('Uno', [{ player: P1 }, { player: { name: 'X', user_id: 'x' }, tie: true }])], [], {}, {}).map(r => r.points), [15, 15], 'gelijk = evenveel');
 });
 
 test('stand per spel: ook per losse uitslag, zonder punten', () => {

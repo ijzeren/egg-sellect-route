@@ -1,7 +1,7 @@
 // Carcassonne — bronnen: ultraboardgames.com/carcassonne/nl en Wikipedia (21 dec 2026).
 import { tally } from './tally.js';
 export default tally({
-  id: 'carcassonne', name: 'Carcassonne', icon: '🏰', minPlayers: 2, maxPlayers: 6,
+  id: 'carcassonne', name: 'Carcassonne', icon: '🏰', minPlayers: 2, maxPlayers: 6, minutes: 35,
   fields: [
     { key: 'board', label: 'Stand op het scorebord', hint: 'Aan het einde van het spel', each: 1 },
     { key: 'open', label: 'Onaffe wegen, steden en kloosters', hint: '1 punt per tegel en per schild', each: 1 },

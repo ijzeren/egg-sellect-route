@@ -2,7 +2,7 @@
 // De punten per ronde houdt het spel zelf bij op het scorebord; hier komt die stand plus de telling na ronde 5.
 import { tally } from './tally.js';
 export default tally({
-  id: 'vogelvrij', name: 'Vogelvrij', icon: '🪶', minPlayers: 2, maxPlayers: 5,
+  id: 'vogelvrij', name: 'Vogelvrij', icon: '🪶', minPlayers: 2, maxPlayers: 5, minutes: 45, time: '30 tot 60 min',
   fields: [
     { key: 'board', label: 'Stand op het scorebord', hint: 'Na ronde 5', each: 1 },
     { key: 'goal', label: 'Geheime doelkaart', hint: 'De punten, als het gelukt is', each: 1 },

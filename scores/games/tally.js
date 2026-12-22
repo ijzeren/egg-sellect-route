@@ -28,7 +28,7 @@ export function tally(def) {
   };
 
   return {
-    ...def, kind: 'rounds', single: true, rounds: 1, length: 'telling aan het eind', tieText: '', unit,
+    ...def, kind: 'rounds', single: true, rounds: 1, tieText: '', unit,
     tieNote(match) { const r = match.rounds[0]; return r && r.win && top(match, r).length > 1 && top(match, r).some(p => p.id === r.win) ? 'Gelijk bovenaan. Jullie hebben de winnaar aangewezen.' : ''; },
     standing(match) {
       const r = match.rounds[0], t = r ? top(match, r) : [], win = t.length > 1 && t.some(p => p.id === (r && r.win)) ? r.win : null;
