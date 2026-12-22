@@ -41,6 +41,7 @@
     { app: 'lending', id: 'onward', name: 'Doorlenen', about: 'Iets wat je geleend hebt, uitlenen aan iemand anders, en bijhouden bij wie het ligt.', def: 'on' },
     { app: 'wishlist', id: 'claims', name: 'Ik koop dit', about: 'Bij een wens van een ander aangeven dat jij het koopt. Van wie de lijst is, ziet dat niet.', def: 'on' },
     { app: 'packing', id: 'trips', name: 'Vakanties', about: 'Een vakantie met een of meer paklijsten, ook te zien in de agenda.', def: 'on' },
+    { app: 'wishlist', id: 'share', name: 'Openbaar delen', about: 'Een lijst delen met een link, voor mensen zonder account. Uit: links die al gedeeld zijn, werken niet.', def: 'on' },
     { app: 'packing', id: 'templates', name: 'Voorbeeldlijsten', about: 'Een nieuwe lijst beginnen met een voorbeeld, zoals Zomervakantie of Kamperen.', def: 'on' },
     { app: 'scores', id: 'family', name: 'Familiestand', about: 'Eén stand over alle spellen samen, met een factor per persoon om leeftijd gelijk te trekken.', def: 'on' },
     { app: 'scores', id: 'quick', name: 'Losse uitslag', about: 'Van elk spel snel vastleggen wie er won, zonder punten bij te houden.', def: 'on' },

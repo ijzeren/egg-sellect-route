@@ -602,22 +602,42 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>De gezinsbeheerder kan bij <b>Instellingen → Functies</b> Herinneringen en Doorlenen uitzetten of eerst op Test zetten.</p>`,
   },
   {
-    slug: 'verlanglijstje', app: 'wishlist', title: 'Verlanglijstje: wat je wilt hebben', updated: '2026-12-21', version: '3.30.0',
-    body: `<p>In <b>Verlanglijstje</b> onthoud je wat je graag wilt hebben. De anderen in je gezin zien je lijst. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+    slug: 'verlanglijstje', app: 'wishlist', title: 'Verlanglijstje: wat je wilt hebben', updated: '2026-12-22', version: '3.37.0',
+    body: `<p>In <b>Verlanglijstje</b> onthoud je wat je graag wilt hebben. Je kunt meer lijstjes maken, bijvoorbeeld voor je verjaardag en voor kerst. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Een lijst maken</h3>
+<ol><li>Tik op <b>Nieuwe lijst</b> en geef hem een naam.</li>
+<li>Kies wie de lijst mag zien:
+<ul><li><b>Privé</b>: alleen jij, ook een beheerder ziet hem niet.</li><li><b>Gezin</b>: iedereen in je gezin met deze app.</li><li><b>Openbaar</b>: je gezin en iedereen met de link. <a href="?article=verlanglijstje-delen">Zo werkt delen</a>.</li></ul></li>
+<li>Tik op <b>Bewaar</b>. Met <b>Wijzig</b> pas je de lijst later aan.</li></ol>
 <h3>Iets op je lijst zetten</h3>
-<ol><li>Typ bij <b>Ik wil graag…</b> wat je wilt hebben en tik op <b>＋</b>. Dat is alles.</li>
-<li>Wil je er meer bij? Tik op de wens. Je kunt een prijs, een link en een notitie invullen, en kiezen of het voor je verjaardag of voor kerst is.</li></ol>
+<ol><li>Open de lijst, typ bij <b>Ik wil graag…</b> wat je wilt hebben en tik op <b>＋</b>. Dat is alles.</li>
+<li>Wil je er meer bij? Tik op de wens. Je kunt een prijs, een link en een notitie invullen. Heb je meer lijsten, dan kun je de wens hier ook verplaatsen.</li></ol>
 <p>Gekregen? Tik op het rondje. De wens gaat van je lijst en blijft bewaard bij <b>Gekregen</b>.</p>
 <h3>Ik koop dit</h3>
-<p>Open bij <b>Van de anderen</b> de lijst van iemand. Koop jij iets? Tik op <b>Ik koop dit</b>. De anderen zien dat het geregeld is, dus niemand koopt het dubbel.</p>
+<p>Open bij <b>Van de anderen</b> een lijst. Koop jij iets? Tik op <b>Ik koop dit</b>. De anderen zien dat het geregeld is, dus niemand koopt het dubbel.</p>
 <ul><li>Van wie de lijst is, ziet dit nooit. Ook een beheerder niet bij zijn eigen lijst.</li>
 <li>Bij je eigen lijst zie jij dus ook niets. Dat is geen fout, dat is een verrassing.</li>
-<li>Toch niet? Tik op <b>Toch niet</b>. Dan is de wens weer vrij.</li>
-<li>Log je in op de telefoon van een ander, dan ziet die natuurlijk wel wat jij ziet.</li></ul>
+<li>Toch niet? Tik op <b>Toch niet</b>. Dan is de wens weer vrij.</li></ul>
 <h3>Iemand zonder account</h3>
-<p>Kies <b>Lijst voor iemand zonder account</b> en vul een naam in. Iedereen in het gezin met deze app kan die lijst aanpassen en ziet ook wie wat koopt. Zo'n lijst is dus niet geheim voor wie meekijkt.</p>
-<h3>Delen met opa en oma</h3>
-<p>Met <b>Deel deze lijst als bericht</b> stuur je de lijst als tekst, bijvoorbeeld in WhatsApp. Er staat niet in wat al geregeld is.</p>`,
+<p>Kies <b>Lijst voor iemand zonder account</b> en vul een naam in. Iedereen in het gezin met deze app kan die lijst aanpassen en ziet ook wie wat koopt. Maak je hem privé, dan zie alleen jij hem.</p>`,
+  },
+  {
+    slug: 'verlanglijstje-delen', app: 'wishlist', title: 'Verlanglijstje delen met een link', updated: '2026-12-22', version: '3.37.0',
+    body: `<p>Opa, oma of een vriendin kan je lijstje bekijken zonder account. Je deelt dan een link.</p>
+<h3>Delen</h3>
+<ol><li>Open je lijst, tik op <b>Wijzig</b> en kies <b>Openbaar</b>. Tik op <b>Bewaar</b>.</li>
+<li>Tik op <b>Deel de link</b> en kies bijvoorbeeld WhatsApp.</li></ol>
+<p>Op de pagina staat <b>Lijstje van</b> met jouw naam, de naam van de lijst en je wensen. Meer niet: niets over je gezin of de andere apps.</p>
+<h3>Afvinken</h3>
+<p>Wie iets koopt, tikt op het rondje. Een naam invullen mag, maar hoeft niet. Andere bezoekers zien alleen dat het geregeld is. Je gezin ziet ook de naam.</p>
+<ul><li>Jij ziet niet wat is afgevinkt, zolang je op die telefoon bent ingelogd. Open je de link ergens waar je niet bent ingelogd, dan zie je het wel. Niet doen dus.</li>
+<li>Vergist? Tik op dezelfde telefoon nog een keer op het rondje. Een gezinslid kan een vinkje van een bezoeker ook vrijgeven.</li></ul>
+<h3>Stoppen met delen</h3>
+<p>Kies bij <b>Wijzig</b> voor <b>Gezin</b> of <b>Privé</b>. De link werkt dan meteen niet meer. Staat de link op een plek waar je hem niet wilt? Kies <b>Maak een nieuwe link</b>.</p>
+<p>De link is niet te raden en staat niet in Google. Maar wie hem krijgt, kan hem doorsturen.</p>
+<h3>Zelf een account en gezin maken</h3>
+<p>Onder elk gedeeld lijstje staat <b>Maak gratis een account</b>. Je vult je e-mailadres in, krijgt een code of link in de mail, en geeft je gezin een naam. Dat gezin staat helemaal los van dat van een ander: jullie zien niets van elkaar, behalve wat je met een link deelt.</p>
+<p>De gezinsbeheerder kan delen uitzetten bij <b>Instellingen → Functies → Openbaar delen</b>. Alle gedeelde links stoppen dan.</p>`,
   },
   {
     slug: 'paklijsten', app: 'packing', title: 'Paklijsten: samen inpakken', updated: '2026-12-21', version: '3.30.0',

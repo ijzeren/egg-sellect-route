@@ -1,26 +1,43 @@
 // Verlanglijstje — rekenwerk zonder scherm (testbaar met node --test, zie tests/wishlist.test.mjs).
 //
-// Een wens (wishes) hoort bij een gezinslid (user_id) of bij een naam zonder account (for_name).
-// Een lijst heeft een sleutel: 'u:<user_id>' of 'n:<naam>'.
-// Wie iets koopt (wish_claims) komt van de server; van je eigen wensen krijg je die nooit te zien.
+// Een lijst (wish_lists) hoort bij een gezinslid (user_id) of bij een naam zonder account (for_name); iemand kan er meer
+// hebben. Een wens (wishes) staat op één lijst (list_id). Wie iets koopt (wish_claims) komt van de server; van je eigen
+// wensen krijg je die nooit te zien.
 
 export const OCCASIONS = [['', 'Maakt niet uit'], ['birthday', 'Verjaardag'], ['xmas', 'Kerst']];
 export const occasionLabel = o => o ? (OCCASIONS.find(x => x[0] === o) || ['', ''])[1] : '';
+export const VISIBILITY = [['private', 'Privé'], ['family', 'Gezin'], ['public', 'Openbaar']];
+export const VIS_ABOUT = {
+  private: 'Alleen jij ziet deze lijst.',
+  family: 'Iedereen in je gezin met deze app ziet deze lijst.',
+  public: 'Je gezin en iedereen met de link ziet deze lijst, ook zonder account.',
+};
+export const visLabel = v => (VISIBILITY.find(x => x[0] === v) || ['', ''])[1];
 
-export const keyOf = w => w.user_id ? `u:${w.user_id}` : `n:${String(w.for_name).trim().toLowerCase()}`;
 export const isOpen = w => !w.deleted && !w.received_at;
 const byNew = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
+const byOld = (a, b) => String(a.created_at).localeCompare(String(b.created_at));
 // Open wensen van één lijst, nieuwste eerst. Met een gelegenheid: ook wat voor beide mag.
-export const openList = (wishes, key, occasion = '') => (wishes || []).filter(w => isOpen(w) && keyOf(w) === key && (!occasion || !w.occasion || w.occasion === occasion)).sort(byNew);
-export const received = (wishes, key) => (wishes || []).filter(w => !w.deleted && w.received_at && keyOf(w) === key).sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)));
+export const openList = (wishes, listId, occasion = '') => (wishes || []).filter(w => isOpen(w) && w.list_id === listId && (!occasion || !w.occasion || w.occasion === occasion)).sort(byNew);
+export const received = (wishes, userId) => (wishes || []).filter(w => !w.deleted && w.received_at && w.user_id === userId).sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)));
 
-// Lijsten van de anderen: eerst de gezinsleden, dan namen zonder account.
-export function others(wishes, members, userId) {
-  const out = (members || []).filter(m => m.user_id !== userId).map(m => ({ key: `u:${m.user_id}`, name: m.name || 'Gezinslid', account: true }));
-  const names = new Map();
-  for (const w of wishes || []) if (!w.deleted && !w.user_id && !names.has(keyOf(w))) names.set(keyOf(w), { key: keyOf(w), name: String(w.for_name).trim(), account: false });
-  return out.concat([...names.values()].sort((a, b) => a.name.localeCompare(b.name, 'nl'))).map(l => ({ ...l, count: openList(wishes, l.key).length }));
+export const mine = (lists, userId) => (lists || []).filter(l => !l.deleted && l.user_id === userId).sort(byOld);
+export const sameOwner = (a, b) => a.user_id ? a.user_id === b.user_id : !b.user_id && String(a.for_name).trim().toLowerCase() === String(b.for_name).trim().toLowerCase();
+export const ownerName = (list, members) => list.user_id ? ((members || []).find(m => m.user_id === list.user_id) || {}).name || 'Gezinslid' : String(list.for_name).trim();
+// Lijsten van de anderen per persoon: eerst de gezinsleden (ook zonder lijst), dan namen zonder account.
+export function others(lists, members, userId) {
+  const out = (members || []).filter(m => m.user_id !== userId).map(m => ({ name: m.name || 'Gezinslid', account: true, lists: mine(lists, m.user_id) }));
+  const names = [];
+  for (const l of (lists || []).filter(x => !x.deleted && !x.user_id).sort(byOld)) {
+    const g = names.find(x => sameOwner(x.lists[0], l));
+    if (g) g.lists.push(l); else names.push({ name: String(l.for_name).trim(), account: false, lists: [l] });
+  }
+  return out.concat(names.sort((a, b) => a.name.localeCompare(b.name, 'nl')));
 }
+
+// Adres van de openbare pagina. Het geheime deel staat achter de # en gaat dus nooit mee naar een server.
+export const shareUrl = (base, token) => new URL('list.html#' + token, base).href;
+export const tokenFrom = hash => (String(hash || '').match(/^#([0-9a-f]{32})$/) || [])[1] || '';
 
 // '29,95' / '€ 1.299' / '15' → centen; leeg → null; onzin → NaN
 export function parsePrice(s) {
@@ -47,6 +64,6 @@ export const shareText = (name, list) => [`Verlanglijstje van ${name}`, ...list.
 
 // Tegel in de hub. Bewust niets over wat er al gekocht is: iemand kan meekijken.
 export function tileStatus(wishes, userId) {
-  const mine = openList(wishes, `u:${userId}`).length, rest = (wishes || []).filter(w => isOpen(w) && w.user_id !== userId).length;
-  return { line: mine ? `${mine} ${mine === 1 ? 'wens' : 'wensen'} op je lijst` : 'Wat wil jij graag hebben?', sub: rest ? `${rest} van de anderen` : '' };
+  const own = (wishes || []).filter(w => isOpen(w) && w.user_id === userId).length, rest = (wishes || []).filter(w => isOpen(w) && w.user_id !== userId).length;
+  return { line: own ? `${own} ${own === 1 ? 'wens' : 'wensen'} van jou` : 'Wat wil jij graag hebben?', sub: rest ? `${rest} van de anderen` : '' };
 }

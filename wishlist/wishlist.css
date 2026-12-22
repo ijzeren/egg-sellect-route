@@ -4,3 +4,11 @@ body{--tint:var(--red)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) body{--on-tint:#fff}}
 .cell .links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:6px}
 .cell .st.claimed{align-self:center;margin:0;color:var(--green);font-weight:600}
+.linkurl{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+/* openbare pagina (list.html) */
+.pub-top{padding-top:calc(env(safe-area-inset-top) + 20px)}
+.taken .tt{color:var(--label2)}
+.check:disabled{opacity:.6}
+.buy{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.buy input{width:100%;border:0;background:var(--fill);border-radius:10px;padding:10px 12px;font-size:1rem;min-height:44px}
+.buy .row{flex-wrap:wrap}

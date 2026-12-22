@@ -2225,12 +2225,33 @@ end $$;
 drop trigger if exists push_prefs_merge on public.push_subscriptions;
 create trigger push_prefs_merge before update on public.push_subscriptions for each row execute function public.push_prefs_merge();
 
--- ---------- Verlanglijstje (Thuis, v3.30) ----------
--- wishes       één wens. user_id = van welk gezinslid (die beheert zijn eigen lijst); of for_name = naam van iemand
---              zonder eigen account (dan beheert iedereen met de app die lijst). Precies één van de twee.
+-- ---------- Verlanglijstje (Thuis, v3.30; meer lijsten en delen met een link v3.37) ----------
+-- wish_lists   een verlanglijst. Iemand kan er meer hebben. user_id = van welk gezinslid (die beheert zijn eigen lijsten);
+--              of for_name = naam van iemand zonder account. Precies één van de twee.
+--              visibility: 'private' alleen de eigenaar (bij for_name: de maker), 'family' het gezin met de app,
+--              'public' het gezin én iedereen met de link. token = het geheime deel van die link; de database maakt hem
+--              en gooit hem weg zodra de lijst niet meer openbaar is (opnieuw openbaar = nieuwe link).
+-- wishes       één wens op een lijst. user_id/for_name/team_id zijn een kopie van de lijst (trigger).
 --              occasion = '' (maakt niet uit), 'birthday' of 'xmas'. received_at = gekregen (blijft in de historie).
--- wish_claims  "ik koop dit": één koper per wens. Wie de wens op zijn eigen lijst heeft, krijgt dit NOOIT te zien, ook
---              een beheerder niet. Daarom een aparte tabel: een claim verandert niets aan de wens (ook updated_at niet).
+-- wish_claims  "ik koop dit": één koper per wens, een gezinslid (user_id) of een bezoeker via de link (guest_key = hash
+--              van een sleutel op diens telefoon, guest_name mag leeg). Wie de wens op zijn eigen lijst heeft, krijgt dit
+--              NOOIT te zien, ook een beheerder niet. Daarom een aparte tabel: een claim verandert niets aan de wens.
+create table if not exists public.wish_lists (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  for_name text not null default '' check (length(for_name) <= 40),
+  title text not null check (length(trim(title)) between 1 and 60),
+  visibility text not null default 'family' check (visibility in ('private', 'family', 'public')),
+  token text unique check (token ~ '^[0-9a-f]{32}$'),
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint wish_lists_owner check ((user_id is not null) <> (trim(for_name) <> '')),
+  constraint wish_lists_token check ((visibility = 'public') = (token is not null))
+);
+create index if not exists wish_lists_team on public.wish_lists(team_id) where not deleted;
 create table if not exists public.wishes (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id) on delete cascade,
@@ -2248,65 +2269,211 @@ create table if not exists public.wishes (
   updated_at timestamptz not null default now(),
   constraint wishes_owner check ((user_id is not null) <> (trim(for_name) <> ''))
 );
+alter table public.wishes add column if not exists list_id uuid references public.wish_lists(id) on delete cascade;
 create index if not exists wishes_team on public.wishes(team_id) where not deleted;
+create index if not exists wishes_list on public.wishes(list_id) where not deleted;
 create table if not exists public.wish_claims (
   wish_id uuid primary key references public.wishes(id) on delete cascade,
   team_id uuid not null references public.teams(id) on delete cascade,
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  user_id uuid default auth.uid() references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
-create or replace function public.wish_touch() returns trigger
+alter table public.wish_claims alter column user_id drop not null;
+alter table public.wish_claims add column if not exists guest_key text;
+alter table public.wish_claims add column if not exists guest_name text not null default '';
+alter table public.wish_claims drop constraint if exists wish_claims_who;
+alter table public.wish_claims add constraint wish_claims_who check ((user_id is not null) <> (guest_key is not null) and length(guest_name) <= 40);
+
+-- Lijst: gezin, eigenaar en maker liggen vast; de link (token) maakt en wist alleen de database.
+create or replace function public.wish_list_touch() returns trigger
 language plpgsql as $$
 begin
   if tg_op = 'UPDATE' then
+    new.team_id := old.team_id; new.for_name := old.for_name; new.user_id := old.user_id; new.created_at := old.created_at;
+    -- (created_by leeg maken mag: dat doet de database als een account wordt verwijderd)
+    if new.created_by is not null then new.created_by := old.created_by; end if;
+  elsif auth.uid() is not null then new.created_by := auth.uid();
+  end if;
+  if new.visibility <> 'public' or new.deleted then
+    if new.visibility = 'public' then new.visibility := 'family'; end if;
+    new.token := null;
+  elsif tg_op = 'UPDATE' and old.token is not null then new.token := old.token;
+  else new.token := replace(gen_random_uuid()::text, '-', '');
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists wish_list_touch on public.wish_lists;
+create trigger wish_list_touch before insert or update on public.wish_lists for each row execute function public.wish_list_touch();
+
+-- Wens: neemt gezin en eigenaar over van de lijst. Verhuizen kan alleen naar een lijst van dezelfde eigenaar (anders zou
+-- die ineens kunnen zien wie wat koopt). Zonder list_id (app van vóór v3.37): de eerste lijst van die eigenaar, of een nieuwe.
+-- Security definer: de rechten (wishes_insert / wishes_update) worden na deze trigger gecontroleerd; mag het niet, dan
+-- draait alles terug.
+create or replace function public.wish_touch() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare l wish_lists;
+begin
+  if tg_op = 'UPDATE' then
+    new.created_at := old.created_at;
+    if new.created_by is not null then new.created_by := old.created_by; end if;
     new.team_id := old.team_id; new.user_id := old.user_id; new.for_name := old.for_name;
-    new.created_by := old.created_by; new.created_at := old.created_at;
+    if new.list_id is null then new.list_id := old.list_id; end if;
+    if new.list_id is distinct from old.list_id and not exists (select 1 from wish_lists x where x.id = new.list_id and x.team_id = old.team_id
+        and x.user_id is not distinct from old.user_id and lower(trim(x.for_name)) = lower(trim(old.for_name))) then
+      raise exception 'Verplaatsen kan alleen naar een andere lijst van dezelfde persoon';
+    end if;
+  else
+    if auth.uid() is not null then new.created_by := auth.uid(); end if;
+    if new.list_id is null then
+      select x.id into new.list_id from wish_lists x where x.team_id = new.team_id and not x.deleted and x.visibility <> 'private'
+        and x.user_id is not distinct from new.user_id and lower(trim(x.for_name)) = lower(trim(new.for_name)) order by x.created_at limit 1;
+      if new.list_id is null then
+        insert into wish_lists(team_id, user_id, for_name, title) values (new.team_id, new.user_id, new.for_name, 'Verlanglijst') returning id into new.list_id;
+      end if;
+    end if;
+    select * into l from wish_lists where id = new.list_id;
+    if l.id is null then raise exception 'Deze lijst is er niet meer'; end if;
+    new.team_id := l.team_id; new.user_id := l.user_id; new.for_name := l.for_name;
   end if;
   new.updated_at := now();
   return new;
 end $$;
 drop trigger if exists wish_touch on public.wishes;
 create trigger wish_touch before insert or update on public.wishes for each row execute function public.wish_touch();
+
+-- Wensen van vóór v3.37: per persoon één lijst voor het gezin. Daarna hoort elke wens bij een lijst.
+insert into public.wish_lists (team_id, user_id, for_name, title, created_at)
+  select team_id, user_id, min(trim(for_name)), 'Verlanglijst', min(created_at) from public.wishes where list_id is null
+  group by team_id, user_id, lower(trim(for_name));
+update public.wishes w set list_id = (select l.id from public.wish_lists l where l.team_id = w.team_id and l.user_id is not distinct from w.user_id
+    and lower(trim(l.for_name)) = lower(trim(w.for_name)) order by l.created_at limit 1)
+  where w.list_id is null;
+alter table public.wishes alter column list_id set not null;
+
+-- Mag de ingelogde gebruiker deze lijst zien / aanpassen? Zelfde regels als de policies op wish_lists.
+-- Volatile (niet stable): anders ziet de controle een lijst niet die wish_touch net in dezelfde opdracht maakte.
+create or replace function public.wish_can_see(p_list uuid) returns boolean
+language sql volatile security definer set search_path = public as $$
+  select exists (select 1 from wish_lists l where l.id = p_list and not l.deleted and public.has_app(l.team_id, 'wishlist')
+    and (l.visibility <> 'private' or l.user_id = auth.uid() or (l.user_id is null and l.created_by = auth.uid())));
+$$;
+create or replace function public.wish_can_edit(p_list uuid) returns boolean
+language sql volatile security definer set search_path = public as $$
+  select exists (select 1 from wish_lists l where l.id = p_list and not l.deleted and public.has_app(l.team_id, 'wishlist')
+    and (l.user_id = auth.uid() or (l.user_id is null and (l.visibility <> 'private' or l.created_by = auth.uid()))));
+$$;
 -- Mag de ingelogde gebruiker zien en kiezen wie deze wens koopt? Nooit bij je eigen wens.
 create or replace function public.wish_can_claim(p_wish uuid, p_team uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from wishes w where w.id = p_wish and w.team_id = p_team
-    and w.user_id is distinct from auth.uid() and public.has_app(w.team_id, 'wishlist'));
+    and w.user_id is distinct from auth.uid() and public.wish_can_see(w.list_id));
 $$;
-revoke all on function public.wish_can_claim(uuid, uuid) from public, anon;
-grant execute on function public.wish_can_claim(uuid, uuid) to authenticated;
--- Wie het gezin verlaat, koopt ook niets meer: die wensen zijn weer vrij.
+revoke all on function public.wish_can_see(uuid), public.wish_can_edit(uuid), public.wish_can_claim(uuid, uuid) from public, anon;
+grant execute on function public.wish_can_see(uuid), public.wish_can_edit(uuid), public.wish_can_claim(uuid, uuid) to authenticated;
+-- Wie het gezin verlaat, koopt ook niets meer: die wensen zijn weer vrij. Zijn eigen lijsten zijn niet meer te zien (ook de link niet).
 create or replace function public.wish_member_left() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   delete from wish_claims where team_id = old.team_id and user_id = old.user_id;
+  update wish_lists set visibility = 'private' where team_id = old.team_id and user_id = old.user_id;
   return old;
 end $$;
 drop trigger if exists wish_member_left on public.team_members;
 create trigger wish_member_left after delete on public.team_members for each row execute function public.wish_member_left();
 
+alter table public.wish_lists enable row level security;
 alter table public.wishes enable row level security;
 alter table public.wish_claims enable row level security;
+drop policy if exists wish_lists_read on public.wish_lists;
+create policy wish_lists_read on public.wish_lists for select using (public.has_app(team_id, 'wishlist')
+  and (visibility <> 'private' or user_id = auth.uid() or (user_id is null and created_by = auth.uid())));
+drop policy if exists wish_lists_insert on public.wish_lists;
+create policy wish_lists_insert on public.wish_lists for insert
+  with check (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null));
+drop policy if exists wish_lists_update on public.wish_lists;
+create policy wish_lists_update on public.wish_lists for update
+  using (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or (user_id is null and (visibility <> 'private' or created_by = auth.uid()))))
+  with check (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or (user_id is null and (visibility <> 'private' or created_by = auth.uid()))));
 drop policy if exists wishes_read on public.wishes;
-create policy wishes_read on public.wishes for select using (public.has_app(team_id, 'wishlist'));
+create policy wishes_read on public.wishes for select using (public.wish_can_see(list_id));
 drop policy if exists wishes_insert on public.wishes;
-create policy wishes_insert on public.wishes for insert
-  with check (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null));
+create policy wishes_insert on public.wishes for insert with check (public.wish_can_edit(list_id));
 drop policy if exists wishes_update on public.wishes;
-create policy wishes_update on public.wishes for update
-  using (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null))
-  with check (public.has_app(team_id, 'wishlist') and (user_id = auth.uid() or user_id is null));
+create policy wishes_update on public.wishes for update using (public.wish_can_edit(list_id)) with check (public.wish_can_edit(list_id));
 drop policy if exists claims_read on public.wish_claims;
 create policy claims_read on public.wish_claims for select using (public.wish_can_claim(wish_id, team_id));
 drop policy if exists claims_insert on public.wish_claims;
 create policy claims_insert on public.wish_claims for insert
   with check (user_id = auth.uid() and public.wish_can_claim(wish_id, team_id));
+-- Een vinkje van een bezoeker (zonder account) mag het gezin weer vrijgeven, bijv. als iemand zich vergiste.
 drop policy if exists claims_delete on public.wish_claims;
-create policy claims_delete on public.wish_claims for delete using (user_id = auth.uid() and public.wish_can_claim(wish_id, team_id));
-revoke all on public.wishes, public.wish_claims from anon, authenticated;
-grant select, insert, update on public.wishes to authenticated;
-grant select, insert, delete on public.wish_claims to authenticated;
-grant select, insert, update, delete on public.wishes, public.wish_claims to service_role;
+create policy claims_delete on public.wish_claims for delete using ((user_id = auth.uid() or user_id is null) and public.wish_can_claim(wish_id, team_id));
+revoke all on public.wish_lists, public.wishes, public.wish_claims from anon, authenticated;
+grant select, insert, update on public.wish_lists, public.wishes to authenticated;
+-- guest_key blijft op de server
+grant select (wish_id, team_id, user_id, guest_name, created_at), insert (wish_id, team_id, user_id), delete on public.wish_claims to authenticated;
+grant select, insert, update, delete on public.wish_lists, public.wishes, public.wish_claims to service_role;
+
+-- De openbare pagina (wishlist/list.html#<token>): werkt zonder account, alleen via deze twee functies. Wie de link niet
+-- heeft, krijgt niets; er is geen manier om lijsten op te sommen. Naar buiten gaan alleen de naam van de eigenaar, de titel
+-- en de open wensen. Wie iets koopt nooit, alleen dát het geregeld is; en dat niet aan de eigenaar zelf.
+create or replace function public.wish_public_find(p_token text) returns public.wish_lists
+language sql stable security definer set search_path = public as $$
+  select l.* from wish_lists l
+    join teams t on t.id = l.team_id and t.disabled_at is null
+    join team_apps ta on ta.team_id = l.team_id and ta.app = 'wishlist' and ta.enabled
+  where l.token = p_token and l.visibility = 'public' and not l.deleted
+    and coalesce(ta.settings #>> '{features,share}', 'on') <> 'off'
+    and not exists (select 1 from platform_apps pa where pa.app = 'wishlist' and not pa.enabled);
+$$;
+create or replace function public.wish_public_claims_on(p_team uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select settings #>> '{features,claims}' from team_apps where team_id = p_team and app = 'wishlist'), 'on') = 'on';
+$$;
+-- p_key: sleutel van deze telefoon (om je eigen vinkjes te herkennen). p_viewer: wie er op deze telefoon hoort, ook als de
+-- sessie verlopen is; dat kan alleen méér verbergen.
+create or replace function public.wish_public_list(p_token text, p_key text default '', p_viewer uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare l wish_lists; own boolean; can boolean; k text := encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex');
+begin
+  l := wish_public_find(p_token);
+  if l.id is null then return null; end if;
+  own := l.user_id is not null and (l.user_id is not distinct from auth.uid() or l.user_id is not distinct from p_viewer);
+  can := not own and wish_public_claims_on(l.team_id);
+  return jsonb_build_object('title', l.title, 'own', own, 'claims', can, 'account', l.user_id is not null,
+    'name', case when l.user_id is null then trim(l.for_name) else coalesce((select trim(m.name) from team_members m where m.team_id = l.team_id and m.user_id = l.user_id), '') end,
+    'wishes', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'title', w.title, 'note', w.note, 'url', w.url, 'price_cents', w.price_cents, 'occasion', w.occasion)
+        || case when can then jsonb_build_object('taken', c.wish_id is not null, 'mine', coalesce(c.guest_key = k or c.user_id = auth.uid(), false)) else '{}'::jsonb end
+        order by w.created_at desc)
+      from wishes w left join wish_claims c on c.wish_id = w.id where w.list_id = l.id and not w.deleted and w.received_at is null), '[]'::jsonb));
+end $$;
+-- Afvinken of weer vrijgeven. Geeft 'ok' of 'taken' (iemand anders was eerder). De eigenaar krijgt altijd dezelfde fout.
+create or replace function public.wish_public_claim(p_token text, p_wish uuid, p_key text, p_name text default '', p_on boolean default true, p_viewer uuid default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare l wish_lists; k text; u uuid;
+begin
+  l := wish_public_find(p_token);
+  if l.id is null then raise exception 'Deze lijst is er niet meer'; end if;
+  if l.user_id is not null and (l.user_id is not distinct from auth.uid() or l.user_id is not distinct from p_viewer) then raise exception 'Dit is je eigen lijst'; end if;
+  if not wish_public_claims_on(l.team_id) then raise exception 'Afvinken staat uit voor deze lijst'; end if;
+  if coalesce(p_key, '') !~ '^[0-9a-f-]{32,64}$' then raise exception 'Afvinken lukt niet in deze browser'; end if;
+  k := encode(sha256(convert_to(p_key, 'UTF8')), 'hex');
+  if not p_on then
+    delete from wish_claims c using wishes w where w.id = c.wish_id and w.list_id = l.id and c.wish_id = p_wish and (c.guest_key = k or c.user_id = auth.uid());
+    return 'ok';
+  end if;
+  if not exists (select 1 from wishes where id = p_wish and list_id = l.id and not deleted and received_at is null) then raise exception 'Deze wens staat niet meer op de lijst'; end if;
+  -- Een gezinslid vinkt af als zichzelf, de rest als bezoeker
+  if auth.uid() is not null and wish_can_claim(p_wish, l.team_id) then u := auth.uid(); end if;
+  insert into wish_claims(wish_id, team_id, user_id, guest_key, guest_name)
+    values (p_wish, l.team_id, u, case when u is null then k end, case when u is null then left(trim(coalesce(p_name, '')), 40) else '' end)
+    on conflict (wish_id) do nothing;
+  return case when exists (select 1 from wish_claims c where c.wish_id = p_wish and (c.guest_key = k or c.user_id = auth.uid())) then 'ok' else 'taken' end;
+end $$;
+revoke all on function public.wish_public_find(text), public.wish_public_claims_on(uuid) from public, anon, authenticated;
+revoke all on function public.wish_public_list(text, text, uuid), public.wish_public_claim(text, uuid, text, text, boolean, uuid) from public;
+grant execute on function public.wish_public_list(text, text, uuid), public.wish_public_claim(text, uuid, text, text, boolean, uuid) to anon, authenticated;
 
 -- ---------- Paklijsten (Thuis, v3.30) ----------
 -- pack_lists  een paklijst of checklist. shared = het hele gezin (met de app) ziet hem en vinkt mee; anders alleen de

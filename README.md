@@ -14,7 +14,7 @@ De huis-gezinsapp (voorheen "familie-app"). De apps van het gezin onder één ic
 | `/rentals/` | **Verhuur** — vakantiehuis: boekingen, eigen gebruik, de aangifte van de toeristenbelasting, kosten, begroting en jaaroverzicht |
 | `/groceries/` | **Boodschappen** — één lijst voor het gezin, vaste boodschappen met een ritme en een weekmenu uit Gerechten |
 | `/lending/` | **Uitlenen** — wat het gezin uitleent of leent (en doorleent), met af en toe een herinnering; afvinken als het terug is, met historie |
-| `/wishlist/` | **Verlanglijstje** — wat ieder wil hebben voor verjaardag of kerst; de anderen kunnen "Ik koop dit" kiezen zonder dat de eigenaar het ziet |
+| `/wishlist/` | **Verlanglijstje** — lijstjes per persoon: privé, voor het gezin of openbaar met een link (`list.html#…`, zonder account); de anderen kunnen "Ik koop dit" kiezen zonder dat de eigenaar het ziet |
 | `/packing/` | **Paklijsten** — paklijsten en checklists, gedeeld met het gezin of alleen voor jezelf; vakanties met gekoppelde lijsten (ook in de Agenda) en wie wat meeneemt |
 | `/scores/` | **Spelscores** — scores per spel met de eigen puntentelling; Swapybara, Yahtzee, Bokken Schieten, Catan, Dominion, El Dorado, Carcassonne, Frank's Zoo, Agricola, Machiavelli, Wingspan en Vogelvrij; losse uitslagen van andere spellen en een familiestand met een factor per persoon |
 
@@ -63,7 +63,7 @@ Engels, schermteksten in het Nederlands.
 | `groceries/` | Boodschappen: `app.js` (schermen, opslaan), `plan.js` (ingrediënten optellen, ritme, afdelingen; testbaar), `prices.js` (AH-prijzen, verpakkingen, bonus, goedkoper/gezonder; testbaar). Prijzen via de Edge Function `supabase/functions/groceries-products/` (`ah.mjs` testbaar). Plan voor AH en Picnic: [`docs/plan-groceries.md`](docs/plan-groceries.md) |
 | `lending/` | Uitlenen: `app.js` (schermen, opslaan, meldingen aan/uit), `plan.js` (soort, herinneringen, volgorde, tegel; testbaar). Meldingen via de functie `push` (`prefs.lend` in `push_subscriptions`) |
 | `shared/shell.js`, `shared/shell.css` | gedeelde schil voor kleine apps (kopbalk, meldingen onderin, "bezig"-slot, controle of de app aan staat); gebruikt door Verlanglijstje, Paklijsten en Spelscores |
-| `wishlist/` | Verlanglijstje: `app.js` (schermen, opslaan), `plan.js` (lijsten, prijs, link, delen; testbaar) |
+| `wishlist/` | Verlanglijstje: `app.js` (schermen, opslaan), `plan.js` (lijsten, prijs, link, delen; testbaar), `list.html` + `list.js` (openbare pagina van één lijst) |
 | `packing/` | Paklijsten: `app.js` (schermen, afvinken), `plan.js` (kopjes, voortgang, invoer splitsen, voorbeeldlijsten; testbaar) |
 | `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` per ronde, `bokkenschieten.js` met een vrij aantal rondes, `yahtzee.js` met een scorekaart, `tally.js` voor spellen met één telling aan het eind, `quick.js` losse uitslag; testbaar). Wie meetelt in de familiestand en de factor: `team_apps.settings.people`, winstpunten per spel: `settings.points` (alleen de gezinsbeheerder) |
 | `sw.js` | offline werken en updates voor alles; **verhoog `VERSION` bij elke wijziging** en zet nieuwe bestanden in `ASSETS` |
