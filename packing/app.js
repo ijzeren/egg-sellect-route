@@ -210,7 +210,8 @@ function vItem() {
     + `<div class="grp">${field('i-title', 'Wat', i.title, 'maxlength="100"')}${field('i-sect', 'Kopje', i.section, 'maxlength="40" list="sects" placeholder="geen"')}${field('i-who', 'Wie', i.who || '', 'maxlength="40" list="whos" placeholder="nog niet verdeeld"')}</div><datalist id="whos">${whoNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="sects">${P.sections(list()).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     ${sec('', '<div class="grp"><button class="cell red" data-a="delitem">Haal van de lijst</button></div>')}</main>`;
 }
-const vSettings = () => navBar(backTo('lists', 'Lijsten'), 'Instellingen') + '<main>' + lt('Instellingen', 'Paklijsten') + SET.section(sec) + '</main>';
+const vSettings = () => navBar(backTo('lists', 'Lijsten'), 'Instellingen') + '<main>' + lt('Instellingen', 'Paklijsten')
+  + (feat('reminders') ? sec('Herinneringen', `<div class="grp"><a class="cell" href="../?view=push"><span class="tx"><span class="tt">Melding op je telefoon</span><span class="st">Hooguit één per avond, samen met andere apps</span></span>${CHEV}</a></div>`, 'Je krijgt 3 dagen en 1 dag voor vertrek een seintje, als er nog iets open staat.') : '') + SET.section(sec) + '</main>';
 
 const VIEWS = { lists: vLists, list: vList, edit: vEdit, item: vItem, trip: vTrip, tripedit: vTripEdit, divide: vDivide, settings: vSettings };
 // Functie uit: het scherm zelf ook niet tonen

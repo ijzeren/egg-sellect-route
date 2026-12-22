@@ -471,6 +471,26 @@ Let op: een telling zet de voorraad op wat er toen geteld is. Pas je een leverin
 <p><b>Voorraad per dag</b> laat per dag zien: begin, geleverd, verkocht, correcties en tellingen, en wat er aan het eind lag. Zo zie je waar een verschil vandaan komt.</p>`,
   },
   {
+    slug: 'meldingen', app: 'hub', title: 'De avondmelding instellen', updated: '2026-12-22', version: '3.38.0',
+    body: `<p>De avondmelding is één seintje per avond met alles wat je moet weten. Is er niets? Dan blijft het stil.</p>
+<h3>Aanzetten</h3>
+<ol><li>Open de app vanaf je beginscherm. In Safari werken meldingen op de iPhone niet.</li>
+<li>Tik in het startscherm op de naam van je gezin en daarna op <b>Avondmelding</b>.</li>
+<li>Zet de schakelaar aan en geef toestemming.</li>
+<li>Kies het tijdstip en over welke apps je iets wilt horen. Bij <b>Voorbeeld</b> zie je de eerstvolgende melding.</li></ol>
+<p>Het geldt voor deze telefoon. Ieder gezinslid zet het op de eigen telefoon aan. De melding komt binnen een kwartier na het gekozen tijdstip.</p>
+<h3>Wat erin staat</h3>
+<ul><li><b>Uitlenen</b>: de avond voor de terugdatum, en de vraag of iets er nog is. Alleen voor wie het regelt.</li>
+<li><b>Paklijsten</b>: 3 dagen en 1 dag voor vertrek, als er nog iets open staat. Je ziet wat op jouw naam staat of op Iedereen. Wat nog niet verdeeld is, ziet iedereen.</li></ul>
+<p>Een lijst die alleen voor jezelf is, komt nooit in de melding van een ander.</p>
+<h3>Egg-sellent</h3>
+<p>Meldingen over de eierronde staan hier los van. Die stel je in bij <b>Egg-sellent → Instellingen</b>. Zet je de ene uit, dan blijft de andere werken.</p>
+<h3>Komt er niets?</h3>
+<ul><li>Tik op <b>Stuur een testmelding</b>.</li>
+<li>Staan meldingen uit op je iPhone? Zet ze aan bij <b>Instellingen → Meldingen → Thuis</b>.</li>
+<li>Een beheerder kan herinneringen voor het hele gezin uitzetten, in de app bij <b>Instellingen → Functies</b>.</li></ul>`,
+  },
+  {
     slug: 'functies', app: 'hub', title: 'Functies aan- of uitzetten (of eerst testen)', updated: '2026-11-28', version: '3.26.0',
     body: `<p>Sommige onderdelen van een app kun je per gezin aan- of uitzetten. Je vindt ze in elke app bij <b>Instellingen → Functies</b>. Alleen de gezinsbeheerder kan ze wijzigen; de anderen zien wat er aan staat.</p>
 <ul><li><b>Aan</b>: iedereen in het gezin ziet het.</li>
@@ -573,13 +593,13 @@ Let op: een telling zet de voorraad op wat er toen geteld is. Pas je een leverin
 <li>Voorlopig kan dit alleen in ons eigen gezin: de gratis versie van Enable Banking werkt alleen voor de rekeningen van de eigenaar van de app.</li></ul>`,
   },
   {
-    slug: 'uitlenen', app: 'lending', title: 'Uitlenen: bijhouden wat je uitleent en leent', updated: '2026-12-08', version: '3.29.0',
+    slug: 'uitlenen', app: 'lending', title: 'Uitlenen: bijhouden wat je uitleent en leent', updated: '2026-12-22', version: '3.38.0',
     body: `<p>In <b>Uitlenen</b> houdt het gezin bij wat er is uitgeleend, wat jullie van iemand hebben geleend, en bij wie iets ligt.
 Iedereen die de app mag gebruiken, ziet dezelfde lijst. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Iets vastleggen</h3>
 <ol><li>Tik op <b>＋ Uitgeleend</b> (je leent iets uit) of <b>＋ Geleend</b> (je leent iets van iemand).</li>
 <li>Vul in <b>wat</b> en <b>aan wie</b> of <b>van wie</b>. Namen die je eerder gebruikte, stelt de app voor.</li>
-<li>Optioneel: sinds wanneer, wanneer het terug moet (<b>Terug op</b>), wie van jullie het regelt en een notitie. Tik op <b>Bewaar</b>.</li></ol>
+<li>Optioneel: sinds wanneer, wanneer het terug moet (<b>Terug op</b>, of tik op 1 week, 2 weken of 1 maand), wie van jullie het regelt en een notitie. Tik op <b>Bewaar</b>.</li></ol>
 <h3>Doorlenen</h3>
 <p>Heb je iets geleend en leen je het door aan iemand anders? Tik op het geleende ding en kies <b>Doorlenen aan iemand anders</b>, of kies bij het vastleggen <b>Doorgeleend</b>.
 Je ziet dan van wie het is en bij wie het nu ligt. Het staat in beide lijsten: bij Uitgeleend en bij Geleend.</p>
@@ -587,19 +607,20 @@ Je ziet dan van wie het is en bij wie het nu ligt. Het staat in beide lijsten: b
 <li>Geef je het terug aan de eigenaar? Vink het af bij <b>Geleend</b>. Dan is het klaar.</li></ul>
 <h3>Herinneringen</h3>
 <p>Bij elk ding kies je hoe vaak de app ernaar vraagt: elke week, om de 2 weken (standaard), elke maand, elke 3 maanden of nooit.
+Met een terugdatum krijg je ook de dag ervoor een herinnering, ook als je geen ritme kiest.
 Is het zover, dan staat het bovenaan bij <b>Even nagaan</b>: <i>Ligt de boormachine nog bij Jan?</i></p>
 <ul><li><b>Ja, nog daar</b>: de volgende herinnering komt na hetzelfde aantal dagen.</li>
 <li><b>Terug</b>: afgevinkt.</li>
-<li>Heb je een terugdatum afgesproken? Dan komt de herinnering uiterlijk op die dag. Is de datum voorbij, dan staat het in het rood bovenaan.</li></ul>
-<p>Wil je ook een melding op je telefoon? Ga naar <b>Instellingen → Meldingen op deze telefoon</b> en zet ze aan. Kies het tijdstip.
-De melding gaat naar wie het regelt (<b>Wie van ons</b>). Op de iPhone werkt het alleen vanuit de app op het beginscherm.
-Gebruik je ook meldingen van Egg-sellent? Die blijven gewoon werken; beide apps delen dezelfde toestemming.</p>
+<li>Is de terugdatum voorbij? Dan staat het in het rood bovenaan.</li></ul>
+<p>Wil je ook een melding op je telefoon? Zet in het startscherm bij <b>Gezin</b> de <b>Avondmelding</b> aan. Hij gaat naar wie het regelt (<b>Wie van ons</b>).</p>
+<h3>Vraag het terug</h3>
+<p>Open wat je hebt uitgeleend en tik op <b>Vraag het terug</b>. De app zet een berichtje klaar. Je kiest zelf waarmee je het stuurt, bijvoorbeeld WhatsApp, en kunt de tekst nog aanpassen. Bij <b>Verloop</b> zie je wanneer je het vroeg.</p>
 <h3>Terug en historie</h3>
 <p>Terug? Tik op het rondje voor het ding. Het verdwijnt uit de lijst en staat bij <b>Historie</b>, met wanneer het weg was en hoe lang.
 Per ongeluk afgevinkt? Tik meteen op <b>Ongedaan</b>, of open het bij Historie en kies <b>Toch nog niet terug</b>.
 Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend, nog daar, terug.</p>
 <p>Iets per ongeluk ingevoerd? Open het en kies <b>Verwijderen</b>. Dat komt niet in de historie.</p>
-<p>De gezinsbeheerder kan bij <b>Instellingen → Functies</b> Herinneringen en Doorlenen uitzetten of eerst op Test zetten.</p>`,
+<p>De gezinsbeheerder kan bij <b>Instellingen → Functies</b> Herinneringen, Vraag het terug en Doorlenen uitzetten of eerst op Test zetten.</p>`,
   },
   {
     slug: 'verlanglijstje', app: 'wishlist', title: 'Verlanglijstje: wat je wilt hebben', updated: '2026-12-22', version: '3.37.0',
@@ -640,7 +661,7 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>De gezinsbeheerder kan delen uitzetten bij <b>Instellingen → Functies → Openbaar delen</b>. Alle gedeelde links stoppen dan.</p>`,
   },
   {
-    slug: 'paklijsten', app: 'packing', title: 'Paklijsten: samen inpakken', updated: '2026-12-21', version: '3.30.0',
+    slug: 'paklijsten', app: 'packing', title: 'Paklijsten: samen inpakken', updated: '2026-12-22', version: '3.38.0',
     body: `<p>In <b>Paklijsten</b> maak je lijsten om af te vinken, voor een vakantie of iets anders. Je kunt meer lijsten naast elkaar hebben. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Een lijst maken</h3>
 <ol><li>Tik op <b>＋ Nieuwe lijst</b> en geef hem een naam. Een vertrekdatum mag, maar hoeft niet.</li>
@@ -652,6 +673,8 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <ul><li>Typ wat er mee moet en tik op <b>＋</b>. Met komma's ertussen voeg je er meer tegelijk toe. Een lijstje uit een andere app plakken kan ook.</li>
 <li>Onder het invoerveld kies je het kopje, bijvoorbeeld Kleding. Een naam kan ook: zo pakt ieder zijn eigen deel in.</li>
 <li>Tik op een ding om het te wijzigen of van de lijst te halen.</li></ul>
+<h3>Herinnering voor vertrek</h3>
+<p>Heeft de lijst of de vakantie een vertrekdatum? Met de <b>Avondmelding</b> (startscherm, bij <b>Gezin</b>) hoor je 3 dagen en 1 dag van tevoren wat er nog open staat.</p>
 <h3>Klaar en volgende keer</h3>
 <p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
   },

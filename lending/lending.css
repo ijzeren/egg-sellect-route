@@ -19,3 +19,7 @@ body{--tint:var(--blue)}
 .cell.field input[type=date]{min-height:2.2em;color:var(--label)}
 .segc{flex-wrap:wrap}
 #toast .undo{margin-left:10px;color:#fff;font-weight:700;text-decoration:underline;min-height:32px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:8px 14px;border-radius:99px;background:var(--fill);font-size:.94rem;max-width:100%}
+.chip[aria-pressed=true]{background:var(--tint);color:var(--on-tint);font-weight:600}
+.cell.stack .link{align-self:flex-start}

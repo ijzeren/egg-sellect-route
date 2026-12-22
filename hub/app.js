@@ -5,6 +5,7 @@ import { APPS } from '../shared/apps.js';
 import { ymd } from '../training/program.js';
 import { RELEASES, VERSION, APP_NAMES } from '../shared/releases.js';
 import { KB, kbBySlug } from '../shared/kb.js';
+import * as Push from '../shared/push.js';
 
 const { esc, storage, account, CLOUD, DEV_CODE, ROLE_LABEL } = F;
 F.applyTheme();
@@ -65,6 +66,7 @@ async function refresh() {
   if (!account()) { await loadFaq().catch(() => {}); return; }
   try { await F.refreshFamilies(); await loadFamily(); }
   catch (e) { if (!(e instanceof TypeError)) console.warn(e); }
+  Push.refresh();
   await loadHelp();
   render();
 }
@@ -180,7 +182,8 @@ function vFamily() {
 }
 
 function vAccountSections(me) {
-  let h = sec('Weergave', grp(`<div class="cell stack">${seg([['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']], F.getTheme(), 'theme')}</div>`), 'Geldt voor alle apps op deze telefoon. Automatisch volgt de instelling van je iPhone.');
+  let h = !me.teamId ? '' : sec('Meldingen', grp(`<button class="cell" data-a="go" data-v="push"><span class="tx"><span class="tt">Avondmelding</span><span class="st">Eén seintje per avond, alleen als er iets is</span></span><span class="tr">${Push.isOn() ? Push.prefs().time : 'Uit'}</span>${CHEV}</button>`));
+  h += sec('Weergave', grp(`<div class="cell stack">${seg([['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']], F.getTheme(), 'theme')}</div>`), 'Geldt voor alle apps op deze telefoon. Automatisch volgt de instelling van je iPhone.');
   h += sec('Account', grp(`<div class="cell"><span class="tx"><span class="tt">${esc(me.email)}</span></span></div>`
     + (F.HAS_PASSKEY_API ? `<button class="cell" data-a="go" data-v="passkeys"><span class="tx"><span class="tt">Passkeys</span></span><span class="tr">${F.hasPasskey() ? 'Face ID aan' : 'Inloggen met Face ID'}</span>${CHEV}</button>` : '')
     + '<button class="cell red" data-a="logout">Uitloggen</button>'));
@@ -206,6 +209,36 @@ function vMember() {
     'Met toestemming kan het kind in Training zijn of haar gewicht en stappen van de iPhone laten bijhouden. Alleen het kind ziet ze, tenzij het zelf deelt. Toestemming intrekken wist alle metingen.');
   if (admin && !self) h += sec('', grp('<button class="cell red center" data-a="remove">Verwijder uit gezin</button>'));
   return h + '</main>';
+}
+
+/* ---------- meldingen op deze telefoon (shared/push.js) ---------- */
+// ui.push = gegevens voor het voorbeeld; null = nog niet opgehaald, 'error' = lukt niet
+async function loadPush() {
+  try { ui.push = await Push.loadData(); } catch (e) { ui.push = 'error'; }
+  if (ui.view === 'push') render();
+}
+function vPush() {
+  const me = account(); if (!me || !me.teamId) return vHome();
+  const p = Push.prefs(), on = Push.isOn(), stop = Push.blocked(), data = ui.push && ui.push !== 'error' ? ui.push : null;
+  let h = nav(back('family', 'Gezin'), 'Meldingen') + '<main>' + lt('Avondmelding', 'Hooguit één per avond, alleen als er iets is');
+  const src = Push.SOURCES.filter(s => F.canUse(s.app));
+  if (!src.length) return h + '<div class="article"><p>De avondmelding werkt met Uitlenen en Paklijsten. Die staan voor jou niet aan. Een beheerder zet ze aan bij Gezin → Apps.</p></div></main>';
+  if (stop) h += `<div class="banner blue mb"><div>${stop === 'homescreen' ? '<b>Zet Thuis eerst op je beginscherm.</b> In Safari: Deel → Zet op beginscherm. Open de app daarna via het icoon en kom hier terug. <button class="link" data-a="article" data-slug="op-beginscherm" style="min-height:0">Uitleg</button>'
+    : stop === 'denied' ? '<b>Meldingen staan uit op deze telefoon.</b> Zet ze aan via Instellingen van de iPhone → Meldingen → Thuis.' : 'Deze browser ondersteunt geen meldingen.'}</div></div>`;
+  h += sec('Op deze telefoon', grp(`<div class="cell"><span class="tx"><span class="tt">Avondmelding</span></span>${toggle(on, 'pushtoggle', '', 'Avondmelding', !!stop)}</div>`
+    + (on ? `<label class="cell field"><span class="fl">Rond</span><select id="pushTime" style="text-align:right">${[...new Set([...Push.TIMES, p.time])].sort().map(t => `<option ${t === p.time ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '')),
+    'Geldt alleen voor deze telefoon. Ieder gezinslid zet het op de eigen telefoon aan.');
+  if (on) h += sec('Waarover', grp(src.map(s => { const app = APPS.find(a => a.id === s.app), off = data && !data.may[s.key];
+    return `<div class="cell"><span class="ico" aria-hidden="true">${app.icon}</span><span class="tx"><span class="tt">${esc(app.name)}</span><span class="st">${off ? 'Herinneringen staan uit bij Functies in deze app' : esc(s.about)}</span></span>${toggle(p[s.key] && !off, 'pushsource', `data-k="${s.key}"`, app.name, off)}</div>`; }).join('')));
+  h += sec('Voorbeeld', vPushPreview(data, p));
+  if (on) h += sec('', grp('<button class="cell tint" data-a="pushtest"><span class="tx"><span class="tt">Stuur een testmelding</span></span></button>'));
+  return h + `<p class="sec-f">${F.canUse('eggs') ? 'Meldingen over de eierronde stel je in bij Egg-sellent → Instellingen. ' : ''}<button class="link" data-a="article" data-slug="meldingen" style="min-height:0">Hoe werkt het?</button></p></main>`;
+}
+function vPushPreview(data, p) {
+  if (!data) return grp(`<div class="cell"><span class="st">${ui.push === 'error' ? 'Geen verbinding. Het voorbeeld komt als je weer online bent.' : 'Laden…'}</span></div>`);
+  const x = Push.preview(data, p); if (!x) return grp('<div class="cell"><span class="st">De komende 30 dagen is er niets te melden. Dan blijft het stil.</span></div>');
+  const d = new Date(x.day + 'T12:00:00'), when = x.days === 0 ? 'Vanavond' : x.days === 1 ? 'Morgenavond' : `${DAYS[d.getDay()]} ${d.getDate()} ${MONL[d.getMonth()]}`;
+  return grp(`<div class="cell stack"><span class="st" style="color:var(--label2);font-size:.8rem">${when}, rond ${esc(p.time)}</span><span class="tt" style="font-weight:600">${esc(x.msg.title)}</span><span style="white-space:pre-line;line-height:1.45;overflow-wrap:anywhere">${esc(x.msg.body)}</span></div>`);
 }
 
 function vPasskeys() {
@@ -373,7 +406,7 @@ function vNews() {
   return h + '</main>';
 }
 
-const VIEWS = { admin: vAdmin, adminfamily: vAdminFamily, kb: vKb, article: vArticle, faq: vFaq, questions: vQuestions, ask: vAsk, question: vQuestion, curate: vCurate, news: vNews, home: vHome, login: vLogin, onboard: vOnboard, family: vFamily, member: vMember, passkeys: vPasskeys };
+const VIEWS = { admin: vAdmin, adminfamily: vAdminFamily, kb: vKb, article: vArticle, faq: vFaq, questions: vQuestions, ask: vAsk, question: vQuestion, curate: vCurate, news: vNews, home: vHome, login: vLogin, onboard: vOnboard, family: vFamily, member: vMember, passkeys: vPasskeys, push: vPush };
 function render() {
   if (ui.view === 'login' && account()) ui.view = account().teamId ? 'home' : 'onboard';
   document.getElementById('app').innerHTML = (VIEWS[ui.view] || vHome)();
@@ -401,6 +434,7 @@ document.addEventListener('click', ev => {
       if (el.dataset.v === 'family') run(null, async () => { await F.refreshFamilies(); await loadFamily(); render(); });
       if (['faq', 'questions', 'curate'].includes(el.dataset.v)) loadHelp().then(render);
       if (el.dataset.v === 'admin') Promise.all([loadHelp(), loadAdmin()]).then(render).catch(e => toast(e.message, 'err'));
+      if (el.dataset.v === 'push') loadPush();
       if (el.dataset.v === 'passkeys') { ui.passkeys = null; F.passkeyList().then(l => { ui.passkeys = l; ui.passkeyErr = null; render(); }).catch(e => { ui.passkeys = []; ui.passkeyErr = F.passkeyError(e); render(); }); }
       break;
     case 'sendcode': run(el, async () => {
@@ -474,6 +508,9 @@ document.addEventListener('click', ev => {
       if (!confirm(`${m.name || 'Dit lid'} uit het gezin verwijderen?`)) return;
       run(el, async () => { await F.api(`/rest/v1/team_members?team_id=eq.${fam.id}&user_id=eq.${m.user_id}`, { method: 'DELETE' }); await loadFamily(); go('family'); }); break;
     }
+    case 'pushtoggle': run(el, async () => { const on = Push.isOn(); if (on) await Push.turnOff(); else await Push.turnOn(); render(); toast(on ? 'Avondmelding staat uit.' : `Avondmelding staat aan, rond ${Push.prefs().time}.`); }); break;
+    case 'pushsource': run(el, async () => { const k = el.dataset.k; await Push.change({ [k]: !Push.prefs()[k] }); render(); }); break;
+    case 'pushtest': run(el, async () => { await Push.test(); toast('Testmelding verstuurd.'); }); break;
     case 'theme': F.setTheme(el.dataset.v); render(); break;
     case 'article': ui.slug = el.dataset.slug; go('article'); break;
     case 'question': ui.qid = el.dataset.id; go('question'); break;
@@ -550,6 +587,7 @@ document.addEventListener('change', ev => {
   const el = ev.target, me = account();
   if (el.id === 'famRename' && el.value.trim() && el.value.trim() !== me.teamName)
     run(null, async () => { await F.api(`/rest/v1/teams?id=eq.${me.teamId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name: el.value.trim() } }); await afterChange(); toast('Naam gewijzigd.'); });
+  if (el.id === 'pushTime') run(null, async () => { try { await Push.change({ time: el.value }); toast(`Avondmelding rond ${el.value}.`); } finally { render(); } });
   if (el.id === 'memberRename' && fam)
     run(null, async () => { await F.api(`/rest/v1/team_members?team_id=eq.${fam.id}&user_id=eq.${ui.memberId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name: el.value.trim() } }); await afterChange(); });
 });
@@ -560,7 +598,7 @@ document.addEventListener('keydown', ev => {
 });
 
 /* ---------- start ---------- */
-// ?login (vanuit een app die een login nodig heeft) opent direct het inlogscherm; ?view=family het gezinsscherm; ?article=<slug> een artikel.
+// ?login (vanuit een app die een login nodig heeft) opent direct het inlogscherm; ?view=family het gezinsscherm, ?view=push de avondmelding; ?article=<slug> een artikel.
 const q = new URLSearchParams(location.search);
 if (q.has('login')) { ui.view = account() ? (account().teamId ? 'home' : 'onboard') : 'login'; history.replaceState(null, '', location.pathname); }
 // ?start=<app>: van een gedeelde pagina; account en gezin maken en dan naar die app
@@ -568,7 +606,7 @@ if (APPS.some(a => a.id === q.get('start'))) {
   storage.set('hub', 'start', { app: q.get('start'), at: Date.now() }); history.replaceState(null, '', location.pathname);
   if (account()) afterLogin(); else ui.view = 'login';
 }
-if (q.get('view') === 'family') { ui.view = 'family'; history.replaceState(null, '', location.pathname); }
+if (['family', 'push', 'home'].includes(q.get('view'))) { ui.view = q.get('view') === 'push' && !account() ? 'login' : q.get('view'); if (ui.view === 'push') loadPush(); history.replaceState(null, '', location.pathname); }
 // ?article=<slug>: een kennisbankartikel openen vanuit een app (bijv. Agenda → agendalinks)
 if (q.get('article') && kbBySlug(q.get('article'))) { ui.slug = q.get('article'); ui.view = 'article'; history.replaceState(null, '', location.pathname); }
 render();
