@@ -10,6 +10,15 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.37.0', date: '2026-12-22', title: 'Meer verlanglijstjes, en delen met een link',
+    notes: [
+      { app: 'wishlist', text: 'Je kunt nu meer lijstjes maken, bijvoorbeeld één voor je verjaardag en één voor kerst.', kb: 'verlanglijstje' },
+      { app: 'wishlist', text: 'Per lijstje kies je wie het ziet: alleen jij, je gezin, of iedereen met de link.', kb: 'verlanglijstje' },
+      { app: 'wishlist', text: 'Met de link ziet opa of een vriendin jouw lijstje zonder account. Ze vinken af wat ze kopen; jij ziet dat niet.', kb: 'verlanglijstje-delen' },
+      { app: 'hub', text: 'Wie een lijstje bekijkt, kan daar zelf een account en een eigen gezin maken.', kb: 'verlanglijstje-delen' },
+    ],
+  },
+  {
     version: '3.36.0', date: '2026-12-22', title: 'Vakanties met paklijsten, ook in de agenda',
     notes: [
       { app: 'packing', text: 'Nieuw: maak een vakantie en koppel er een of meer paklijsten aan. Je ziet alles wat mee moet bij elkaar.', kb: 'vakantie-paklijst' },

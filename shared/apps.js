@@ -203,7 +203,7 @@ export const APPS = [
     name: 'Verlanglijstje',
     route: 'wishlist/',
     icon: '🎁',
-    about: 'Onthoud wat je wilt hebben voor je verjaardag of kerst. De anderen zien je lijst.',
+    about: 'Lijstjes voor je verjaardag of kerst. Privé, voor het gezin, of met een link voor iedereen.',
     // Uit de kopie op de telefoon (wishlist/app.js). Nooit iets over wat al gekocht is.
     status({ account, storage }) {
       const d = account && account.teamId ? storage.get('wishlist', `${account.teamId}:data`) : null;

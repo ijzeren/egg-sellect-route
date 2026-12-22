@@ -370,6 +370,19 @@ Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond e
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
 
+## Verlanglijstjes delen (v3.37.0)
+Doe dit **vóór** je v3.37.0 pusht. Een nieuwe tabel en nieuwe kolommen; bestaande wensen komen per persoon op één lijst
+voor het gezin. De vorige versie van de app blijft werken.
+
+1. Voer [`schema.sql`](schema.sql) opnieuw uit. In één keer met controle en live zetten: [`scripts/go-live.sh`](../scripts/go-live.sh).
+   Nieuw: `wish_lists`, `wishes.list_id`, `wish_claims.guest_key` en `guest_name`, en de functies `wish_public_list` en
+   `wish_public_claim`. Alleen die twee functies zijn zonder account te gebruiken, en alleen met de geheime link.
+   Controle: `select count(*) from wish_lists; select count(*) from wishes where list_id is null;` → tweede is 0.
+2. **Eigen mailserver** (stap 4 hierboven) is nodig voordat onbekenden zich aanmelden. De ingebouwde mailserver van
+   Supabase verstuurt maar een paar mails per uur; daarna krijgt een nieuwe bezoeker "email rate limit exceeded".
+
+Rechten testen (lokaal): `node scripts/test-wishlist.mjs`. **Terug:** `git revert` is genoeg; gedeelde links werken dan niet meer.
+
 ## Vakanties bij Paklijsten (v3.36.0)
 Doe dit **vóór** je v3.36.0 pusht. Een nieuwe tabel en twee nieuwe kolommen; bestaande gegevens veranderen niet en de
 vorige versie van de app blijft gewoon werken.

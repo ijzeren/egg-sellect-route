@@ -76,7 +76,7 @@ function vHome() {
   // Geen balk bovenaan: de groet staat bovenaan, Gezin/Account staat onder de tegels.
   let h = `<main class="hub-top">${lt(hello, `${DAYS[now.getDay()]} ${now.getDate()} ${MONL[now.getMonth()]}${me && me.teamName ? ' · ' + esc(me.teamName) : ''}`)}`;
   if (CLOUD && F.sessionExpired()) h += `<div class="banner mb"><div>Je sessie is verlopen. <button class="link" data-a="go" data-v="login" style="min-height:0">Log opnieuw in</button>; je gegevens op deze telefoon blijven bewaard.</div></div>`;
-  else if (CLOUD && !me) h += `<div class="banner blue mb"><div><b>Log in</b> om je gezin te gebruiken: Egg-sellent, samen trainen en je voortgang op al je telefoons. <button class="link" data-a="go" data-v="login" style="min-height:0">Inloggen</button></div></div>`;
+  else if (CLOUD && !me) h += `<div class="banner blue mb"><div><b>Log in of maak een account</b> om de apps met je gezin te gebruiken: Egg-sellent, samen trainen en je voortgang op al je telefoons. <button class="link" data-a="go" data-v="login" style="min-height:0">Inloggen</button></div></div>`;
   else if (me && me.disabled) h += `<div class="banner red mb"><div><b>${esc(me.teamName)} is uitgeschakeld</b> door de beheerder van de app. Er is niets verwijderd; zodra het gezin weer aan staat, is alles terug.</div></div>`;
   else if (me && !me.teamId) h += `<div class="banner blue mb"><div><b>Nog geen gezin.</b> Maak een gezin of sluit je aan met een code. <button class="link" data-a="go" data-v="onboard" style="min-height:0">Verder</button></div></div>`;
   const list = APPS.filter(app => F.canUse(app.id));
@@ -105,9 +105,19 @@ function vHome() {
   return h + '</main>';
 }
 
+// Iemand komt van een gedeeld verlanglijstje (?start=wishlist): na inloggen en gezin maken meteen naar die app.
+// Bewaard op de telefoon, want inloggen met de link uit de mail opent de hub opnieuw.
+const startApp = () => { const s = storage.get('hub', 'start'); return s && Date.now() - s.at < 864e5 ? APPS.find(a => a.id === s.app && !appOff(a.id)) : null; };
+// Na inloggen: naar het gezin, of nog een gezin maken. Met een startapp die mag: die meteen openen.
+function afterLogin() {
+  const a = account(), app = startApp();
+  if (a.teamId && app && F.canUse(app.id)) { storage.remove('hub', 'start'); location.assign(app.route); return; }
+  go(a.teamId ? 'home' : 'onboard');
+}
+
 function vLogin() {
   const sent = ui.loginSent && ui.loginEmail;
-  let h = nav(back('home', 'Apps')) + `<main><div class="brand"><img src="icon-192.png" alt=""><h1 tabindex="-1">Inloggen</h1><p>Eén account voor alle apps van je gezin.</p></div>`;
+  let h = nav(back('home', 'Apps')) + `<main><div class="brand"><img src="icon-192.png" alt=""><h1 tabindex="-1">${startApp() ? 'Maak je account' : 'Inloggen'}</h1><p>${startApp() ? 'Daarna maak je je eigen gezin en je eerste lijstje.' : 'Eén account voor alle apps van je gezin.'}</p></div>`;
   if (DEV_CODE) h += `<div class="banner blue mb"><div><b>Lokaal testen.</b> Er wordt geen mail verstuurd; de code is altijd <b>${DEV_CODE}</b>.</div></div>`;
   if (!sent) {
     h += sec('Inloggen of account aanmaken', grp(`<label class="cell field"><span class="fl">E-mail</span><input type="email" id="loginEmail" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(ui.loginEmail || '')}" placeholder="naam@voorbeeld.nl"></label>`),
@@ -125,7 +135,8 @@ function vLogin() {
 }
 
 function vOnboard() {
-  const me = account(), fams = F.families();
+  const me = account(), fams = F.families(), start = startApp();
+  if (start && !ui.newApps) ui.newApps = [start.id];
   let h = nav(back('home', 'Apps'), '', '<button class="nb" data-a="logout">Log uit</button>') + '<main>' + lt('Je gezin', `Ingelogd als ${esc(me ? me.email : '')}`);
   if (fams.length) h += sec('Jouw gezinnen', grp(fams.map(t => `<button class="cell" data-a="choose" data-id="${esc(t.team_id)}"><span class="tx"><span class="tt">${esc(t.team_name)}</span><span class="st">${ROLE_LABEL[t.role] || t.role}</span></span>${CHEV}</button>`).join('')));
   h += sec('Nieuw gezin', grp(`<label class="cell field"><span class="fl">Gezin</span><input type="text" id="famName" placeholder="bijv. Familie Jansen"></label>
@@ -403,12 +414,12 @@ document.addEventListener('click', ev => {
       const code = val('loginCode').replace(/\s/g, '');
       if (!/^\d{6,10}$/.test(code)) throw new Error('Vul de code uit de mail in.');
       await F.verifyCode(ui.loginEmail, code); ui.loginSent = false;
-      go(account().teamId ? 'home' : 'onboard'); refresh();
+      afterLogin(); refresh();
     }); break;
     case 'otheremail': ui.loginSent = false; render(); break;
     case 'pklogin': run(el, async () => {
       try { await F.passkeyLogin(); } catch (e) { const m = F.passkeyError(e); if (m) throw new Error(m); return; }
-      go(account().teamId ? 'home' : 'onboard'); refresh();
+      afterLogin(); refresh();
     }); break;
     case 'pkadd': run(el, async () => {
       const name = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Apparaat';
@@ -423,7 +434,8 @@ document.addEventListener('click', ev => {
     case 'create': run(el, async () => {
       const name = val('famName'); if (!name) throw new Error('Geef het gezin een naam.');
       if (!okToLeaveEggData()) return;
-      await F.createFamily(name, val('memberName1'), ui.newApps || []); ui.newApps = [];
+      await F.createFamily(name, val('memberName1'), ui.newApps || []); ui.newApps = null;
+      if (startApp() && F.canUse(startApp().id)) { afterLogin(); return; }
       await loadFamily(); go('family'); toast('Gezin gemaakt. Nodig nu de anderen uit.');
     }); break;
     case 'join': run(el, async () => {
@@ -551,11 +563,16 @@ document.addEventListener('keydown', ev => {
 // ?login (vanuit een app die een login nodig heeft) opent direct het inlogscherm; ?view=family het gezinsscherm; ?article=<slug> een artikel.
 const q = new URLSearchParams(location.search);
 if (q.has('login')) { ui.view = account() ? (account().teamId ? 'home' : 'onboard') : 'login'; history.replaceState(null, '', location.pathname); }
+// ?start=<app>: van een gedeelde pagina; account en gezin maken en dan naar die app
+if (APPS.some(a => a.id === q.get('start'))) {
+  storage.set('hub', 'start', { app: q.get('start'), at: Date.now() }); history.replaceState(null, '', location.pathname);
+  if (account()) afterLogin(); else ui.view = 'login';
+}
 if (q.get('view') === 'family') { ui.view = 'family'; history.replaceState(null, '', location.pathname); }
 // ?article=<slug>: een kennisbankartikel openen vanuit een app (bijv. Agenda → agendalinks)
 if (q.get('article') && kbBySlug(q.get('article'))) { ui.slug = q.get('article'); ui.view = 'article'; history.replaceState(null, '', location.pathname); }
 render();
-F.loginFromLink().then(ok => { if (ok) { go(account().teamId ? 'home' : 'onboard'); refresh(); } }).catch(e => toast(e.message, 'err'));
+F.loginFromLink().then(ok => { if (ok) { afterLogin(); refresh(); } }).catch(e => toast(e.message, 'err'));
 refresh();
 addEventListener('pageshow', e => { if (e.persisted) render(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
