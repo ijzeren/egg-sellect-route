@@ -2192,8 +2192,9 @@ begin
   elsif new.returned_at is not null then
     new.returned_by := coalesce(new.returned_by, auth.uid());
   end if;
-  if new.remind_days is null then new.remind_next := null; new.reminded_on := null;
-  elsif new.remind_next is null then new.remind_next := current_date + new.remind_days; end if;
+  -- Zonder ritme blijft er een herinnering voor de terugdatum (v3.38); zonder allebei niets.
+  if new.remind_days is null and new.due is null then new.remind_next := null; new.reminded_on := null;
+  elsif new.remind_days is not null and new.remind_next is null then new.remind_next := current_date + new.remind_days; end if;
   if new.member_id is not null and not exists (select 1 from public.team_members m where m.team_id = new.team_id and m.user_id = new.member_id) then
     raise exception 'Wie het regelt, moet lid zijn van het gezin';
   end if;
@@ -2209,13 +2210,14 @@ revoke all on public.lend_items from anon;
 grant select, insert, update, delete on public.lend_items to authenticated;
 grant select, insert, update, delete on public.lend_items to service_role;
 
--- Meldingen zijn er nu ook voor Uitlenen. Eén rij per telefoon (push_subscriptions), gedeeld door de apps:
--- prefs = { walkday, order, team } van Egg-sellent en { lend: { time: "19:00" } | null } van Uitlenen.
--- Elke app stuurt alleen zijn eigen sleutels; de trigger voegt ze samen, zodat de ene app de andere niet uitzet.
+-- Meldingen: één rij per telefoon (push_subscriptions), gedeeld door Egg-sellent en de avondmelding:
+-- prefs = { walkday, order, team } van Egg-sellent en { evening: { time, lend, pack } | null } uit de hub (v3.38;
+-- daarvoor had Uitlenen { lend: { time } }). Ieder stuurt alleen zijn eigen sleutels; de trigger voegt ze samen.
+-- Aanmelden mag elk gezinslid; wat er in de melding mag, controleert de push-functie per app bij het versturen.
 drop policy if exists push_own on public.push_subscriptions;
 create policy push_own on public.push_subscriptions for all
   using (user_id = auth.uid())
-  with check (user_id = auth.uid() and (public.has_app(team_id, 'eggs') or public.has_app(team_id, 'lending')));
+  with check (user_id = auth.uid() and public.is_member(team_id));
 create or replace function public.push_prefs_merge() returns trigger
 language plpgsql as $$
 begin

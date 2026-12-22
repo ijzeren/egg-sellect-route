@@ -10,10 +10,20 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
-    version: '3.37.1', date: '2026-12-22', title: 'Standen sorteren in Spelscores',
+    version: '3.38.1', date: '2026-12-22', title: 'Standen sorteren in Spelscores',
     notes: [
       { app: 'scores', text: 'In de familiestand zie je nu hoeveel potjes iemand speelde, en het gemiddelde aantal winstpunten per potje.', kb: 'familiestand' },
       { app: 'scores', text: 'Tik op een kop, zoals Gem. of Potjes, om de stand daarop te sorteren. Dat kan ook in de stand per spel.', kb: 'familiestand' },
+    ],
+  },
+  {
+    version: '3.38.0', date: '2026-12-22', title: 'Eén avondmelding, en Uitlenen onthoudt de terugdatum',
+    notes: [
+      { app: 'hub', text: 'Nieuw: de avondmelding. Hooguit één seintje per avond, en alleen als er iets is. Zet hem aan bij Gezin → Avondmelding. Je ziet er meteen een voorbeeld.', kb: 'meldingen' },
+      { app: 'packing', text: 'Bijna op vakantie? 3 dagen en 1 dag van tevoren hoor je wat jij nog moet inpakken.', kb: 'meldingen' },
+      { app: 'lending', text: 'Met een terugdatum krijg je nu altijd de dag ervoor een herinnering. Die werd soms overgeslagen.', kb: 'uitlenen' },
+      { app: 'lending', text: 'Kies de terugdatum met één tik: 1 week, 2 weken of 1 maand.', kb: 'uitlenen' },
+      { app: 'lending', text: 'Nieuw: Vraag het terug. De app zet een berichtje klaar dat je kunt sturen.', kb: 'uitlenen' },
     ],
   },
   {
