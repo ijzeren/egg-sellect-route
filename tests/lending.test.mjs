@@ -16,19 +16,29 @@ test('soort: uitgeleend, geleend, doorgeleend', () => {
   assert.deepEqual(L.history(items).map(x => x.id), ['d']);
 });
 
-test('volgende herinnering: na het ritme, of eerder op de terugdatum', () => {
+test('volgende herinnering: na het ritme, of eerder: de dag voor de terugdatum', () => {
   assert.equal(L.nextReminder(14, null, T), '2026-12-22');
-  assert.equal(L.nextReminder(14, '2026-12-15', T), '2026-12-15');
+  assert.equal(L.nextReminder(14, '2026-12-15', T), '2026-12-14');
   assert.equal(L.nextReminder(14, '2026-12-30', T), '2026-12-22');
   assert.equal(L.nextReminder(14, '2026-12-01', T), '2026-12-22', 'terugdatum voorbij: gewoon het ritme');
-  assert.equal(L.nextReminder(null, '2026-12-15', T), null, 'nooit');
+  assert.equal(L.nextReminder(null, '2026-12-15', T), '2026-12-14', 'geen ritme: alleen de terugdatum');
+  assert.equal(L.nextReminder(null, null, T), null, 'nooit');
+  assert.equal(L.nextReminder(null, '2026-12-09', T), null, 'morgen terug en al herinnerd');
+  assert.equal(L.nextReminder(14, '2026-12-09', T, true), '2026-12-09', 'net ingevoerd, morgen terug: op de dag zelf');
+});
+
+test('vraag het terug: berichtje en verloop', () => {
+  assert.equal(L.askText(it({ to_name: 'Jan', what: 'boormachine', since: '2026-11-03' }), T), 'Hoi Jan! Je hebt nog iets van ons: boormachine (sinds 3 nov). Wanneer kan het terugkomen?');
+  assert.match(L.askText(it({ from_name: 'Piet', to_name: 'Jan', due: '2026-12-01' }), T), /van Piet, via ons: .* We hadden 1 dec afgesproken\./);
+  assert.equal(L.logText(L.logEntry('ask', 'Jan')), 'Teruggevraagd aan Jan');
 });
 
 test('even nagaan: aan de beurt of verstuurd en nog niet beantwoord', () => {
   assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_next: '2026-12-08' }), T), true);
   assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_next: '2026-12-09' }), T), false);
   assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_next: '2026-12-22', reminded_on: '2026-12-08' }), T), true);
-  assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_days: null, remind_next: '2026-12-01' }), T), false, 'geen herinnering');
+  assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_days: null, due: '2026-12-09', remind_next: T }), T), true, 'alleen een terugdatum');
+  assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_days: null }), T), false, 'geen herinnering');
   assert.equal(L.needsCheck(it({ to_name: 'Jan', remind_next: '2026-12-01', returned_at: '2026-12-02T00:00:00Z' }), T), false, 'al terug');
 });
 

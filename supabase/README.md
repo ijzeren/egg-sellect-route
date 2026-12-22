@@ -110,6 +110,8 @@ Wat er gestuurd wordt:
   die de app na elke synchronisatie bijwerkt (`team_digest`).
 - **Bestellen**: op de gekozen dag om 18:00, met het advies voor volgende week.
 - **Teamberichten**: als iemand een dag afwezig meldt.
+- **Avondmelding** (v3.38; instellen in de hub bij Gezin → Avondmelding): hooguit één per telefoon per avond, met wat er
+  is bij Uitlenen en Paklijsten. Niets te melden = geen melding. Inhoud: [`functions/push/evening.js`](functions/push/evening.js).
 
 ---
 
@@ -369,6 +371,18 @@ De geplande taak `egg-sellent-push` wacht nu 30 seconden op de functie `push` in
 Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond er een time-out in `net._http_response`.
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
+
+## Avondmelding (v3.38.0)
+Doe dit **vóór** je v3.38.0 pusht, in deze volgorde. Geen nieuwe tabellen; bestaande gegevens veranderen niet en de vorige
+versie van de app blijft werken.
+
+1. Voer [`schema.sql`](schema.sql) opnieuw uit (nieuw: de trigger `lend_touch` bewaart een herinnering voor de terugdatum
+   ook zonder ritme, en `push_own` laat elk gezinslid zijn telefoon aanmelden).
+   Controle: `select with_check from pg_policies where policyname = 'push_own';` → bevat `is_member`, niet `has_app`.
+2. Rol de meldingenfunctie opnieuw uit (nieuw bestand `evening.js` gaat vanzelf mee):
+   `npx supabase functions deploy push --project-ref istqegonfkfrkyddfajd --no-verify-jwt`
+
+Het tijdschema (`cron.sql`) verandert niet. **Terug:** `git revert` en de functie van v3.37.0 opnieuw uitrollen.
 
 ## Verlanglijstjes delen (v3.37.0)
 Doe dit **vóór** je v3.37.0 pusht. Een nieuwe tabel en nieuwe kolommen; bestaande wensen komen per persoon op één lijst

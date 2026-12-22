@@ -1,11 +1,11 @@
 // Service worker van de familie-app (hub + alle apps eronder): offline werken en updates.
 // BIJ ELKE UPDATE: verhoog VERSION (en APP_VERSION in eggs/index.html als Egg-sellent verandert).
 // Nieuw bestand toegevoegd? Zet het in ASSETS, anders werkt het niet offline.
-const VERSION = '3.37.0';
+const VERSION = '3.38.0';
 const CACHE = 'familie-' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './icon-180.png', './icon-192.png', './icon-512.png',
-  './shared/theme.css', './shared/ui.css', './shared/nozoom.js', './shared/features.js', './shared/app-settings.js', './shared/family.js', './shared/shell.js', './shared/shell.css', './shared/apps.js', './shared/releases.js', './shared/kb.js', './hub/app.js',
+  './shared/theme.css', './shared/ui.css', './shared/nozoom.js', './shared/features.js', './shared/app-settings.js', './shared/family.js', './shared/shell.js', './shared/shell.css', './shared/apps.js', './shared/releases.js', './shared/kb.js', './shared/push.js', './supabase/functions/push/evening.js', './hub/app.js',
   './eggs/', './eggs/index.html',
   './training/', './training/index.html', './training/training.css', './training/app.js', './training/program.js', './training/health.js',
   './training/programs.js', './training/sports/pilates/index.js', './training/sports/pilates/data.js', './training/sports/pilates/guide.js',
@@ -80,13 +80,13 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-// Meldingen (web push) van Egg-sellent en Uitlenen: tonen, en bij tikken de app openen op de juiste plek.
+// Meldingen (web push) van Egg-sellent en de avondmelding: tonen, en bij tikken de app openen op de juiste plek.
 // De push-functie op de server stuurde vroeger './' en './?v=order' (Egg-sellent stond toen op de root);
-// die wijzen we om naar eggs/.
+// die wijzen we om naar eggs/. './?view=…' is van de hub zelf.
 function notificationUrl(raw) {
   const scope = self.registration.scope;
   const u = new URL(raw || './', scope);
-  if (u.href.split('?')[0] === scope) return new URL('eggs/' + u.search, scope).href;
+  if (u.href.split('?')[0] === scope && !u.searchParams.has('view')) return new URL('eggs/' + u.search, scope).href;
   return u.href;
 }
 self.addEventListener('push', (e) => {

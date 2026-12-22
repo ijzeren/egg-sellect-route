@@ -5,8 +5,10 @@
 //   out      uitgeleend   from '' , to 'Jan'
 //   in       geleend      from 'Piet', to ''
 //   through  doorgeleend  from 'Piet', to 'Jan'
-// Herinneringen: remind_days (om de hoeveel dagen, null = nooit), remind_next (volgende), reminded_on (verstuurd,
-// nog niet beantwoord). De server (supabase/functions/push) stuurt de melding en zet remind_next verder.
+// Herinneringen: remind_days (om de hoeveel dagen, null = geen ritme), remind_next (volgende), reminded_on (verstuurd,
+// nog niet beantwoord). Met een terugdatum (due) komt er ook een herinnering op de dag ervoor. De server
+// (supabase/functions/push) stuurt de avondmelding en zet remind_next verder, met dezelfde berekening.
+import { nextReminder as next } from '../supabase/functions/push/evening.js';
 
 const pad = n => String(n).padStart(2, '0');
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -34,15 +36,11 @@ export const RHYTHMS = [[7, 'Elke week'], [14, 'Om de 2 weken'], [30, 'Elke maan
 export const DEFAULT_REMIND = 14;
 export const rhythmLabel = n => (RHYTHMS.find(r => r[0] === n) || [0, n ? `Om de ${n} dagen` : 'Nooit'])[1];
 
-// Volgende herinnering na vandaag. Met een terugdatum die eerder valt: op die dag.
-export function nextReminder(days, due, now = today()) {
-  if (!days) return null;
-  const next = addDays(now, days);
-  return due && due > now && due < next ? due : next;
-}
+// Volgende herinnering na vandaag; first = net ingevoerd of gewijzigd (uitleg in evening.js).
+export const nextReminder = (days, due, now = today(), first = false) => next(days, due, now, first);
 // Moet je dit even nagaan? Herinnering verstuurd en niet beantwoord, of aan de beurt (ook zonder meldingen).
 export function needsCheck(it, now = today()) {
-  if (!isOpen(it) || !it.remind_days) return false;
+  if (!isOpen(it)) return false;
   return !!it.reminded_on || (!!it.remind_next && it.remind_next <= now);
 }
 export const isLate = (it, now = today()) => isOpen(it) && !!it.due && it.due < now;
@@ -88,7 +86,7 @@ export const history = items => (items || []).filter(it => it.returned_at && !it
 
 // Logregel (historie binnen één regel): { at, kind, name }
 //   kind: 'out' uitgeleend aan, 'in' geleend van, 'on' doorgeleend aan, 'home' terug bij ons, 'back' terug (klaar),
-//         'reopen' toch nog niet terug, 'check' nog daar (herinnering beantwoord)
+//         'reopen' toch nog niet terug, 'check' nog daar (herinnering beantwoord), 'ask' teruggevraagd aan
 export const logEntry = (kind, name = '', at = new Date().toISOString()) => ({ at, kind, name: name || '' });
 export function logText(e) {
   switch (e.kind) {
@@ -98,10 +96,19 @@ export function logText(e) {
     case 'home': return e.name ? `Terug van ${e.name}` : 'Terug bij ons';
     case 'back': return e.name ? `Teruggegeven aan ${e.name}` : 'Terug';
     case 'reopen': return 'Toch nog niet terug';
+    case 'ask': return `Teruggevraagd aan ${e.name}`;
     case 'check': return e.name ? `Nog bij ${e.name}` : 'Nog niet terug';
     default: return '';
   }
 }
+
+// Berichtje om iets terug te vragen aan wie het heeft (uitgeleend of doorgeleend).
+export function askText(it, now = today()) {
+  const agreed = it.due ? (it.due < now ? ` We hadden ${fmtDate(it.due, now)} afgesproken.` : ` We hadden afgesproken: ${fmtDate(it.due, now)} terug.`) : '';
+  return `Hoi ${it.to_name}! Je hebt nog iets van ${it.from_name ? `${it.from_name}, via ons` : 'ons'}: ${it.what} (sinds ${fmtDate(it.since, now)}).${agreed} Wanneer kan het terugkomen?`;
+}
+// Snelle keuzes voor Terug op
+export const DUE_CHIPS = [[0, 'Geen datum'], [7, '1 week'], [14, '2 weken'], [30, '1 maand']];
 
 // Wat er gebeurt bij afvinken. Doorgeleend en afgevinkt in de lijst Uitgeleend: terug bij ons (nog wel geleend).
 // Alle andere gevallen: helemaal terug.

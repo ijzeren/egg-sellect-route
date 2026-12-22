@@ -274,7 +274,7 @@ html.pop::view-transition-old(root){animation-name:vt-out-r;z-index:2} html.pop:
 
 <script>
 'use strict';
-const APP_VERSION = '3.37.0';
+const APP_VERSION = '3.38.0';
 const KEY = 'eggselent-data-v1';
 const UIKEY = 'eggselent-ui-v1';
 
@@ -546,7 +546,10 @@ async function pushPrefs(patch){
 async function pushOff(){
   try {
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
-    if (sub) { try { await api('/rest/v1/push_subscriptions?endpoint=eq.' + encodeURIComponent(sub.endpoint), { method: 'DELETE' }); } catch (e) {} await sub.unsubscribe(); }
+    // De avondmelding (hub, shared/push.js) gebruikt dezelfde inschrijving: dan alleen die van Egg-sellent uit.
+    let evening = null; try { evening = localStorage.getItem('family:hub:push') || localStorage.getItem('family:lending:push'); } catch (e) {}
+    if (sub && evening) { const own = S.pushPrefs; await pushSave(sub, { walkday: null, order: null, team: false }); S.pushPrefs = own; }
+    else if (sub) { try { await api('/rest/v1/push_subscriptions?endpoint=eq.' + encodeURIComponent(sub.endpoint), { method: 'DELETE' }); } catch (e) {} await sub.unsubscribe(); }
   } finally { S.push = null; saveS(); }
 }
 const pushTest = () => api('/functions/v1/push', { method: 'POST', body: { mode: 'test' } });
