@@ -8,3 +8,10 @@ body{--tint:var(--blue)}
 .cell .bar{height:5px;margin:7px 0 0}
 .sect{font-size:.94rem;width:100%;margin:-4px 0 12px}
 .sect .segc{overflow:hidden}
+/* Vakanties en verdelen */
+.sect{display:flex;gap:8px}
+.sect select{flex:1 1 0;min-width:0}
+.cell[data-a=assign][aria-pressed=true] .tr{color:var(--tint);font-weight:600}
+.cell[data-a=assign] .tr{max-width:45%;overflow-wrap:anywhere;text-align:right}
+.stick{position:sticky;top:calc(44px + env(safe-area-inset-top));z-index:5;background:var(--bg);padding:8px 0}
+main>.sec-h{margin-top:22px}

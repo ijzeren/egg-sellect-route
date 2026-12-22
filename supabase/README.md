@@ -370,6 +370,16 @@ Bij een koude start duurde de functie soms langer dan 5 seconden, en dan stond e
 Controle: `select jobname, position('timeout_milliseconds := 30000' in command) > 0 from cron.job;` → `true` bij
 `egg-sellent-push`.
 
+## Vakanties bij Paklijsten (v3.36.0)
+Doe dit **vóór** je v3.36.0 pusht. Een nieuwe tabel en twee nieuwe kolommen; bestaande gegevens veranderen niet en de
+vorige versie van de app blijft gewoon werken.
+
+1. Voer [`schema.sql`](schema.sql) opnieuw uit, of alleen het deel `Paklijsten bij een vakantie (Thuis, v3.36)`.
+   Nieuw: `pack_trips`, `pack_lists.trip_id`, `pack_items.who`, met triggers en rechten.
+   Controle: `select count(*) from pack_trips; select trip_id from pack_lists limit 1; select who from pack_items limit 1;` → geen fout.
+
+`pack_trips` is te lezen met Paklijsten of Agenda, en te wijzigen met Paklijsten. **Terug:** `git revert` is genoeg.
+
 ## Nieuwe apps Verlanglijstje, Paklijsten en Spelscores (v3.30.0)
 Doe dit **vóór** je v3.30.0 pusht. Alleen nieuwe tabellen; bestaande gegevens veranderen niet.
 Alles in één keer (tabellen, controle en daarna live): [`scripts/go-live.sh`](../scripts/go-live.sh); het commando staat bovenin.

@@ -55,7 +55,7 @@ async function load() {
   loading = true;
   try {
     const soft = p => p.catch(() => null); // geen toegang tot een andere app: die afspraken overslaan
-    const [people, items, tasks, members, team, apps, memberApps, absences, deliveries, tracks, links] = await Promise.all([
+    const [people, items, tasks, members, team, apps, memberApps, absences, deliveries, tracks, links, trips, packs] = await Promise.all([
       api(`/rest/v1/agenda_people?team_id=eq.${FAMILY}&deleted=is.false&select=*&order=sort,name`),
       api(`/rest/v1/agenda_items?team_id=eq.${FAMILY}&deleted=is.false&select=*`),
       // open huiswerk, en afgevinkt huiswerk van de laatste twee weken
@@ -68,6 +68,8 @@ async function load() {
       soft(api(`/rest/v1/stock_events?team_id=eq.${FAMILY}&kind=eq.delivery&deleted=is.false&select=id,kind,date,ordered,delivered,broken,deleted`)),
       soft(api(`/rest/v1/training_tracks?team_id=eq.${FAMILY}&deleted=is.false&select=id,program,participants,data,deleted`)),
       soft(api(`/rest/v1/integrations?team_id=eq.${FAMILY}&type=eq.ical&select=id,user_id,label,enabled,config,secret_hint,status,last_sync_at,last_error,last_count&order=created_at`)),
+      soft(api(`/rest/v1/pack_trips?team_id=eq.${FAMILY}&deleted=is.false&select=id,name,start_on,end_on`)),
+      canUse('packing') ? soft(api(`/rest/v1/pack_lists?team_id=eq.${FAMILY}&deleted=is.false&trip_id=not.is.null&select=trip_id,items:pack_items(done_at)&items.deleted=is.false`)) : null,
       SET.load(),
     ]);
     const ppl = people || [], mem = members || [];
@@ -79,6 +81,9 @@ async function load() {
     const walkers = Array.isArray(es.walkers) && es.walkers.length ? es.walkers : mem.filter(access).map(u => u.user_id);
     const ext = A.externalItems({ eggs, walkDays: eggs ? team[0].walk_days || [] : [], walkStart: es.walkStart || {}, walkers,
       absences: (absences || []).map(a => a.date), deliveries: deliveries || [], tracks: tracks || [], programs: PROGRAMS, people: ppl });
+    // Vakanties uit Paklijsten; staat die functie uit, dan ook hier niet
+    const pkApp = (apps || []).find(a => a.app === 'packing');
+    if (pkApp && pkApp.enabled !== false && globalThis.ThuisFeatures && globalThis.ThuisFeatures.on(pkApp.settings || {}, 'packing', 'trips', me.role === 'admin')) ext.push(...A.tripItems(trips, packs, ppl, canUse('packing') && !!packs));
     // Afvinken van trainingen (functie 'checkin' van Training): stand tonen en doorlinken
     const trApp = (apps || []).find(a => a.app === 'training');
     const check = !!(trApp && trApp.enabled !== false && globalThis.ThuisFeatures && globalThis.ThuisFeatures.on(trApp.settings || {}, 'training', 'checkin', me.role === 'admin'));
@@ -162,7 +167,8 @@ function itemCell(it, d) {
   const skipped = !it.date && (it.skip || []).includes(d);
   const isTr = !!(it.ext && it.ext.app === 'training' && it.ext.track && data.check);
   const tr = isTr ? A.trainingDayState(it, d, A.today()) : '', mineTr = isTr && (it.ext.uids || []).includes(me.userId);
-  const inner = `<span class="tm">${time}</span><span class="tx"><span class="tt">${icon} ${esc(it.title)}${skipped ? ' · gaat niet door' : ''}</span><span class="st">${dots(it.person_ids)} ${[it.meet && it.start ? `aftrap ${it.start}` : '', esc(it.place), tr && TR_STATE[tr] ? TR_STATE[tr] : '', it.ext ? (it.ext.app === 'eggs' ? 'uit Egg-sellent' : 'uit Training') : it.integration_id ? `uit ${esc(linkLabel(it.integration_id))}` : ''].filter(Boolean).join(' · ')}</span></span>${ICON_CHEV}`;
+  const inner = `<span class="tm">${time}</span><span class="tx"><span class="tt">${icon} ${esc(it.title)}${skipped ? ' · gaat niet door' : ''}</span><span class="st">${dots(it.person_ids)} ${[it.meet && it.start ? `aftrap ${it.start}` : '', esc(it.place), tr && TR_STATE[tr] ? TR_STATE[tr] : '', it.ext && it.ext.trip ? esc(A.tripSub(it.ext, d)) : it.ext ? (it.ext.app === 'eggs' ? 'uit Egg-sellent' : 'uit Training') : it.integration_id ? `uit ${esc(linkLabel(it.integration_id))}` : ''].filter(Boolean).join(' · ')}</span></span>${it.ext && !it.ext.href ? '' : ICON_CHEV}`;
+  if (it.ext && !it.ext.href) return `<div class="cell item">${inner}</div>`;
   if (it.ext) {
     const href = mineTr && it.ext.track ? `${it.ext.href}&track=${encodeURIComponent(it.ext.track)}&day=${d}` : it.ext.href;
     return `<a class="cell item${skipped ? ' skipped' : ''}${tr === 'done' ? ' done' : ''}" href="${esc(href)}" style="text-decoration:none;color:inherit">${inner}</a>`;

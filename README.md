@@ -15,7 +15,7 @@ De huis-gezinsapp (voorheen "familie-app"). De apps van het gezin onder één ic
 | `/groceries/` | **Boodschappen** — één lijst voor het gezin, vaste boodschappen met een ritme en een weekmenu uit Gerechten |
 | `/lending/` | **Uitlenen** — wat het gezin uitleent of leent (en doorleent), met af en toe een herinnering; afvinken als het terug is, met historie |
 | `/wishlist/` | **Verlanglijstje** — wat ieder wil hebben voor verjaardag of kerst; de anderen kunnen "Ik koop dit" kiezen zonder dat de eigenaar het ziet |
-| `/packing/` | **Paklijsten** — paklijsten en checklists, gedeeld met het gezin of alleen voor jezelf |
+| `/packing/` | **Paklijsten** — paklijsten en checklists, gedeeld met het gezin of alleen voor jezelf; vakanties met gekoppelde lijsten (ook in de Agenda) en wie wat meeneemt |
 | `/scores/` | **Spelscores** — scores per spel met de eigen puntentelling; Swapybara, Yahtzee, Bokken Schieten, Catan, Dominion, El Dorado, Carcassonne, Frank's Zoo, Agricola, Machiavelli, Wingspan en Vogelvrij; losse uitslagen van andere spellen en een familiestand met een factor per persoon |
 
 Een gezin (in de database een *team*) heeft meerdere gebruikers met een rol (beheerder, lid, kind); aansluiten gaat

@@ -44,3 +44,23 @@ test('tegel', () => {
   assert.deepEqual(P.tileStatus([x], T), { line: 'Frankrijk: nog 1', sub: 'morgen', today: true });
   assert.equal(P.tileStatus([], T).sub, '');
 });
+
+const trip = o => ({ id: 't', name: 'Frankrijk', start_on: '2026-12-26', end_on: '2027-01-02', deleted: false, ...o });
+test('vakantie: gekoppelde lijst krijgt de vertrekdatum, volgorde en tekst', () => {
+  const ls = P.linkDates([l({ trip_id: 't', on_date: '2020-01-01' }), l({ id: 'm', trip_id: 'weg', on_date: '2026-12-30' })], [trip()]);
+  assert.deepEqual(ls.map(x => x.on_date), ['2026-12-26', '2026-12-30'], 'een verwijderde vakantie telt niet');
+  assert.deepEqual(P.comingTrips([trip({ id: 'b', start_on: '2027-07-01', end_on: '2027-07-09' }), trip(), trip({ id: 'x', end_on: '2026-12-20', start_on: '2026-12-01' })], T).map(x => x.id), ['t', 'b']);
+  assert.deepEqual(['2026-12-21', '2026-12-25', '2026-12-26', '2026-12-28', '2027-01-03'].map(d => P.tripWhen(trip(), d)), ['over 5 dagen', 'morgen', 'vandaag', 'dag 3 van 8', 'geweest']);
+  assert.match(P.validTrip({ name: 'x', start_on: '2026-12-26', end_on: '2026-12-25' }), /laatste dag/);
+  assert.equal(P.validTrip({ name: 'x', start_on: '2026-12-26', end_on: '2026-12-26' }), '');
+});
+
+test('wie neemt wat mee: namen zonder dubbelen, per persoon over alle lijsten', () => {
+  const a = l({ id: 'a', items: [it({ title: 'tent', who: 'Anna' }), it({ title: 'sokken', who: 'Iedereen', done_at: T }), it({ title: 'gas' })] }), b = l({ id: 'b', items: [it({ title: 'boek', who: 'anna', done_at: T }), it({ title: 'bal', who: 'Oma' })] });
+  const names = P.whoNames([{ user_id: '1', name: 'Anna' }], [{ user_id: '1', name: 'An' }, { user_id: null, name: 'Cas' }], [a, b]);
+  assert.deepEqual(names, ['Iedereen', 'Anna', 'Cas', 'Oma']);
+  assert.deepEqual(P.byPerson([a, b], names).map(g => [g.who, g.total, g.left]), [['Iedereen', 1, 0], ['Anna', 2, 1], ['Oma', 1, 1], ['', 1, 1]]);
+  assert.deepEqual(P.byPerson([a, b], names, { who: 'Anna', hideDone: true }).map(g => g.items.map(i => i.title)), [['tent']]);
+  assert.deepEqual(P.total([a, b]), { total: 5, done: 2, left: 3, pct: 40 });
+  assert.equal(P.rowsFromList(a)[0].who, 'Anna', 'kopie houdt de verdeling');
+});

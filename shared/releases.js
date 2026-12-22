@@ -10,6 +10,14 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.36.0', date: '2026-12-22', title: 'Vakanties met paklijsten, ook in de agenda',
+    notes: [
+      { app: 'packing', text: 'Nieuw: maak een vakantie en koppel er een of meer paklijsten aan. Je ziet alles wat mee moet bij elkaar.', kb: 'vakantie-paklijst' },
+      { app: 'packing', text: 'Kies per ding wie het meeneemt. Met Verdelen gaat dat snel, ook voor een heel kopje tegelijk.', kb: 'vakantie-paklijst' },
+      { app: 'agenda', text: 'Vakanties staan nu in de agenda. Vanaf twee dagen van tevoren staat er ook een ingang naar de paklijst.', kb: 'vakantie-paklijst' },
+    ],
+  },
+  {
     version: '3.35.0', date: '2026-12-22', title: 'Eerlijke winstpunten en betere Yahtzee',
     notes: [
       { app: 'scores', text: 'De familiestand telt nu met winstpunten. Hoe hoger je eindigt, hoe meer je krijgt. Een lang spel of meer spelers levert meer op.', kb: 'familiestand' },

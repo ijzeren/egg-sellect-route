@@ -136,6 +136,30 @@ export function schoolYear(now = today()) {
    Een tik opent de app waar het vandaan komt (ext.href). */
 export const WALK_END = '21:00'; // de ronde loopt tot 21:00; pas dit aan zodra er een andere eindtijd nodig is
 const plusMin = (t, m) => { const [h, mm] = t.split(':').map(Number), x = h * 60 + mm + m; return x >= 24 * 60 ? '23:59' : `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+/* Vakanties (Paklijsten, v3.36): elke dag van de vakantie in de agenda van iedereen. Vanaf PACK_DAYS dagen van tevoren tot en
+   met de vertrekdag staat er ook een ingang naar wat er mee moet. canPack = deze gebruiker mag bij Paklijsten. */
+export const PACK_DAYS = 2;
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+export function tripItems(trips, lists, people, canPack = false) {
+  const pids = (people || []).map(p => p.id), out = [];
+  for (const t of trips || []) {
+    if (!t || t.deleted || !t.start_on || !t.end_on) continue;
+    const href = canPack ? `../packing/?trip=${encodeURIComponent(t.id)}` : '', ext = { app: 'packing', href, trip: { start: t.start_on, end: t.end_on } };
+    out.push({ ...base, id: `ext:packing:trip:${t.id}`, ext, icon: '🧳', title: t.name, person_ids: pids, start: '', end: '', days: ALL_DAYS, from: t.start_on, until: t.end_on });
+    if (!canPack) continue;
+    const ls = (lists || []).filter(l => l.trip_id === t.id && !l.deleted), its = ls.flatMap(l => l.items || []).filter(i => !i.deleted), left = its.filter(i => !i.done_at).length;
+    const pack = !ls.length ? 'nog geen paklijst' : !its.length ? 'lijst is nog leeg' : left ? `nog ${left} van ${its.length} in te pakken` : 'alles ingepakt';
+    out.push({ ...base, id: `ext:packing:list:${t.id}`, ext: { ...ext, pack }, icon: '✅', title: `Paklijst ${t.name}`, person_ids: pids, start: '', end: '', days: ALL_DAYS, from: addDays(t.start_on, -PACK_DAYS), until: t.start_on });
+  }
+  return out;
+}
+const dayNo = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+export function tripSub(ext, d) {
+  const n = dayNo(d, ext.trip.start);
+  if (ext.pack) return `${ext.pack} · ${n === 0 ? 'vertrekdag' : `vertrek ${fmtShort(ext.trip.start)}`}`;
+  const len = dayNo(ext.trip.start, ext.trip.end) + 1;
+  return len > 1 ? `dag ${1 - n} van ${len}` : 'vakantie';
+}
 const isTime = v => /^\d{2}:\d{2}$/.test(v || '');
 const base = { kind: 'other', place: '', notes: '', meet: '', date: null, days: [], from: null, until: null, weeks: '', skip: [], deleted: false };
 // Afvinken in Training (v3.27): per datum 'done' | 'skip' | 'off', en vanaf wanneer er trainingsdagen zijn

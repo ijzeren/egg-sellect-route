@@ -97,3 +97,16 @@ test('elke week, maar met een andere tijd per dag', async () => {
   assert.match(A.validItem(bad), /woensdag/);
   assert.equal(A.timesOn({ days: [1], start: '08:00', end: '', dayTimes: {} }, '2026-11-23').start, '08:00', 'zonder tijd per dag: algemene tijd');
 });
+
+test('vakantie in de agenda: elke dag, en vanaf 2 dagen van tevoren de paklijst', () => {
+  const trips = [{ id: 't', name: 'Frankrijk', start_on: '2026-12-31', end_on: '2027-01-02' }], people = [{ id: 'lynn' }, { id: 'daan' }];
+  const lists = [{ trip_id: 't', items: [{ done_at: null }, { done_at: 'x' }] }, { trip_id: 't', items: [{ done_at: null }] }, { trip_id: 'z', items: [{ done_at: null }] }];
+  const items = A.tripItems(trips, lists, people, true), on = d => A.dayItems(items, d, 'daan').map(x => [x.title, A.tripSub(x.ext, d)]);
+  assert.deepEqual(on('2026-12-28'), []);
+  assert.deepEqual(on('2026-12-29'), [['Paklijst Frankrijk', 'nog 2 van 3 in te pakken · vertrek ' + A.fmtShort('2026-12-31')]]);
+  assert.deepEqual(on('2026-12-30'), [['Paklijst Frankrijk', 'nog 2 van 3 in te pakken · vertrek ' + A.fmtShort('2026-12-31')]]);
+  assert.deepEqual(on('2026-12-31').map(x => x[0]), ['Frankrijk', 'Paklijst Frankrijk']);
+  assert.deepEqual(on('2027-01-02'), [['Frankrijk', 'dag 3 van 3']]); assert.deepEqual(on('2027-01-03'), []);
+  const no = A.tripItems(trips, null, people, false);
+  assert.equal(no.length, 1, 'zonder Paklijsten geen ingang'); assert.equal(no[0].ext.href, '');
+});

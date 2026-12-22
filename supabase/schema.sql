@@ -2392,6 +2392,63 @@ revoke all on public.pack_lists, public.pack_items from anon, authenticated;
 grant select, insert, update on public.pack_lists, public.pack_items to authenticated;
 grant select, insert, update, delete on public.pack_lists, public.pack_items to service_role;
 
+-- ---------- Paklijsten bij een vakantie (Thuis, v3.36) ----------
+-- pack_trips           een vakantie met eerste en laatste dag. Staat ook in de Agenda (alleen lezen); wijzigen in Paklijsten.
+-- pack_lists.trip_id   de vakantie waar de lijst bij hoort; een vakantie kan meer lijsten hebben.
+-- pack_items.who       wie het meeneemt: een naam (ook een kind zonder account), of leeg = nog niet verdeeld.
+create table if not exists public.pack_trips (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  name text not null check (length(trim(name)) between 1 and 60),
+  start_on date not null,
+  end_on date not null,
+  deleted boolean not null default false,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint pack_trips_days check (end_on >= start_on)
+);
+create index if not exists pack_trips_team on public.pack_trips(team_id, start_on) where not deleted;
+alter table public.pack_lists add column if not exists trip_id uuid references public.pack_trips(id) on delete set null;
+create index if not exists pack_lists_trip on public.pack_lists(trip_id) where trip_id is not null;
+alter table public.pack_items add column if not exists who text not null default '';
+alter table public.pack_items drop constraint if exists pack_items_who_check;
+alter table public.pack_items add constraint pack_items_who_check check (length(who) <= 40);
+create or replace function public.pack_trip_touch() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.team_id := old.team_id; new.created_at := old.created_at;
+    if new.created_by is not null then new.created_by := old.created_by; end if;
+  elsif auth.uid() is not null then new.created_by := auth.uid();
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists pack_trip_touch on public.pack_trips;
+create trigger pack_trip_touch before insert or update on public.pack_trips for each row execute function public.pack_trip_touch();
+-- Een lijst hoort alleen bij een vakantie van hetzelfde gezin.
+create or replace function public.pack_list_trip_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.trip_id is not null and not exists (select 1 from pack_trips t where t.id = new.trip_id and t.team_id = new.team_id) then
+    raise exception 'Deze vakantie hoort niet bij dit gezin';
+  end if;
+  return new;
+end $$;
+drop trigger if exists pack_list_trip_guard on public.pack_lists;
+create trigger pack_list_trip_guard before insert or update on public.pack_lists for each row execute function public.pack_list_trip_guard();
+alter table public.pack_trips enable row level security;
+drop policy if exists trips_select on public.pack_trips;
+create policy trips_select on public.pack_trips for select using (public.has_app(team_id, 'packing') or public.has_app(team_id, 'agenda'));
+drop policy if exists trips_insert on public.pack_trips;
+create policy trips_insert on public.pack_trips for insert with check (public.has_app(team_id, 'packing'));
+drop policy if exists trips_update on public.pack_trips;
+create policy trips_update on public.pack_trips for update using (public.has_app(team_id, 'packing')) with check (public.has_app(team_id, 'packing'));
+revoke all on public.pack_trips from anon, authenticated;
+grant select, insert, update on public.pack_trips to authenticated;
+grant select, insert, update, delete on public.pack_trips to service_role;
+
 -- ---------- Spelscores (Thuis, v3.30) ----------
 -- score_matches  één potje. game = id van het spel (scores/games/<id>.js kent de regels en de puntentelling);
 --                players = [{ id, name, user_id|null }] (ook gasten); rounds = per ronde wat er is ingevuld, in de vorm

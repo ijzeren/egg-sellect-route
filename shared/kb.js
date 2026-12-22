@@ -636,6 +636,24 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Alles ingepakt? Kies <b>Lijst is klaar</b>. De lijst blijft bewaard bij <b>Klaar</b>. Ga je weer weg, open hem dan en kies <b>Kopieer</b>: je krijgt dezelfde lijst zonder vinkjes.</p>`,
   },
   {
+    slug: 'vakantie-paklijst', app: 'packing', title: 'Vakantie met paklijsten, en wie neemt wat mee', updated: '2026-12-22', version: '3.36.0',
+    body: `<p>In <b>Paklijsten</b> maak je een vakantie en koppel je er lijsten aan, bijvoorbeeld Kleding en Kamperen. De vakantie staat dan ook in de <b>Agenda</b>.</p>
+<h3>Een vakantie maken</h3>
+<ol><li>Tik bij <b>Vakanties</b> op <b>＋ Nieuwe vakantie</b>. Vul de naam en de eerste en laatste dag in.</li>
+<li>Kies welke lijsten erbij horen. Je kunt er meer kiezen.</li>
+<li>Tik op <b>Bewaar</b>. Een nieuwe lijst maak je daarna met <b>＋ Nieuwe lijst voor deze vakantie</b>.</li></ol>
+<p>Een lijst hoort bij één vakantie. Ga je later weer weg? Kopieer de lijst dan.</p>
+<h3>Wie neemt wat mee</h3>
+<ol><li>Open een lijst en tik op <b>Verdelen</b>.</li>
+<li>Kies een naam en tik aan wat die meeneemt. Met <b>Alles hierboven</b> geef je een heel kopje aan één persoon.</li></ol>
+<ul><li>Je kiest uit het gezin en de personen in de agenda. Een andere naam mag ook.</li>
+<li>Neemt ieder het zelf mee? Kies dan <b>Iedereen</b>.</li></ul>
+<h3>In de agenda</h3>
+<ul><li>De vakantie staat op elke dag bij het hele gezin.</li>
+<li>Vanaf <b>twee dagen van tevoren</b> tot en met de vertrekdag staat er ook <b>Paklijst</b>. Tik erop en je ziet wat er mee moet en wie het meeneemt. Afvinken kan daar meteen.</li>
+<li>Die ingang zie je alleen als je Paklijsten mag gebruiken. Een lijst die alleen voor jezelf is, zien anderen niet.</li></ul>`,
+  },
+  {
     slug: 'spelscores', app: 'scores', title: 'Spelscores: punten bijhouden per spel', updated: '2026-12-22', version: '3.35.0',
     body: `<p>In <b>Spelscores</b> houd je bij wie er wint. Elk spel telt anders, dus elk spel heeft een eigen invulscherm. Nu kun je kiezen uit <b>Swapybara</b>, <b>Yahtzee</b>, <b>Bokken Schieten</b>, <b>Catan</b>, <b>Dominion</b>, <b>El Dorado</b>, <b>Carcassonne</b>, <b>Frank’s Zoo</b>, <b>Agricola</b>, <b>Machiavelli</b>, <b>Wingspan</b> en <b>Vogelvrij</b>. Van andere spellen leg je een <b>Losse uitslag</b> vast. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
 <h3>Een potje Swapybara</h3>
