@@ -716,8 +716,13 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Een ronde van Swapybara of een ander spel met rondes verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
   },
   {
-    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-22', version: '3.35.0',
+    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-22', version: '3.37.1',
     body: `<p>De <b>Familiestand</b> staat bovenaan in <b>Spelscores</b>. Alle spellen tellen mee, van dit jaar of van altijd.</p>
+<h3>Wat zie je in de stand?</h3>
+<ul><li><b>Punten</b>: alle winstpunten bij elkaar.</li>
+<li><b>Gem.</b>: het gemiddelde aantal winstpunten per potje. Handig als de een vaker meespeelt dan de ander.</li>
+<li><b>Potjes</b>: hoeveel potjes iemand speelde. <b>Winst</b>: hoe vaak iemand won.</li></ul>
+<p>Tik op een kop om daarop te sorteren. De app onthoudt je keuze op deze telefoon.</p>
 <h3>Zo krijg je winstpunten</h3>
 <ul><li>De winnaar krijgt bij twee spelers 10 punten voor een kort spel, 15 voor een gemiddeld en 20 voor een lang spel. Voor elke speler meer komen er 2 punten bij.</li>
 <li>Nummer 2 krijgt 65 procent daarvan, nummer 3 45 procent, nummer 4 30 procent. Daarna wordt het steeds minder.</li>
@@ -734,7 +739,7 @@ De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor e
 <li>Met <b>Terug naar standaard</b> draai je het terug.</li></ol>
 <p>Gezinsleden tellen vanzelf mee, gasten niet. Heeft een kind geen account? Voeg de naam toe bij <b>Iemand zonder account</b>.</p>
 <h3>Stand per spel</h3>
-<p>Elk spel heeft ook een eigen stand. Tik bij <b>Stand per spel</b> op een spel. Hier telt de factor niet mee.</p>
+<p>Elk spel heeft ook een eigen stand. Tik bij <b>Stand per spel</b> op een spel. Hier telt de factor niet mee. <b>Gem.</b> is hier de gemiddelde score van dat spel. Bij een losse uitslag zijn er geen scores; daar zie je de gemiddelde plek. Ook hier sorteer je door op een kop te tikken.</p>
 <h3>Losse uitslag</h3>
 <ol><li>Tik bij <b>Nieuw potje</b> op <b>Losse uitslag</b> en vul de naam van het spel in. Kies ook of het kort, gemiddeld of lang duurde.</li>
 <li>Tik de spelers aan in de volgorde van de uitslag: eerst de winnaar. Gelijk? Kies <b>Gelijk met vorige</b>.</li>

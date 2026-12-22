@@ -28,7 +28,14 @@ body{--tint:var(--green)}
 .step button:disabled{opacity:.4}
 .chip b{margin-left:4px}
 /* Familiestand, losse uitslag en Bokken Schieten */
-.board.fam tr>:first-child{width:46%}
+.board.sort thead th{padding:0}
+.board.sort tr>:first-child{width:34%}
+.board.sort td{padding:10px 0;white-space:nowrap}
+.board.sort thead tr>:first-child{padding-left:14px}
+.board.sort thead button{min-height:44px;padding:0;font-weight:500;font-size:.72rem;white-space:nowrap}
+.board.sort [aria-sort] button{font-weight:700}
+.board.sort [aria-sort] button::after{content:'▼';display:block;font-size:.6rem;line-height:1}
+.board.sort [aria-sort=ascending] button::after{content:'▲'}
 .board.many th,.board.many td{padding:10px 1px;font-size:.88rem}
 .board.many tr>:first-child{width:30%;padding-left:10px}
 .board.many small{font-size:.6rem}

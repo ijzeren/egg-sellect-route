@@ -10,6 +10,13 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.37.1', date: '2026-12-22', title: 'Standen sorteren in Spelscores',
+    notes: [
+      { app: 'scores', text: 'In de familiestand zie je nu hoeveel potjes iemand speelde, en het gemiddelde aantal winstpunten per potje.', kb: 'familiestand' },
+      { app: 'scores', text: 'Tik op een kop, zoals Gem. of Potjes, om de stand daarop te sorteren. Dat kan ook in de stand per spel.', kb: 'familiestand' },
+    ],
+  },
+  {
     version: '3.37.0', date: '2026-12-22', title: 'Meer verlanglijstjes, en delen met een link',
     notes: [
       { app: 'wishlist', text: 'Je kunt nu meer lijstjes maken, bijvoorbeeld één voor je verjaardag en één voor kerst.', kb: 'verlanglijstje' },

@@ -16,17 +16,17 @@ export const names = ps => ps.length ? ps.map(p => p.name).join(' en ') : 'Niema
 export const personKey = p => p.user_id ? `u:${p.user_id}` : `n:${p.name.trim().toLowerCase()}`;
 
 // Stand van een spel over alle uitgespeelde potjes: gewonnen, gespeeld, gemiddeld en beste score.
-// Een losse uitslag heeft geen punten: daar is het spel de ingevulde naam (title) en zijn avg en best null.
+// Een losse uitslag heeft geen punten: daar is het spel de ingevulde naam (title) en zijn avg en best null; spot = gemiddelde plek.
 export const rankKey = m => m.game === QUICK.id ? `${m.game}:${gameName(m).trim().toLowerCase()}` : m.game;
 export function ranking(ms, key) {
   const map = new Map();
   for (const m of finished(ms).filter(x => rankKey(x) === key)) for (const s of gameOf(m.game).standing(m)) {
-    const k = personKey(s.player), r = map.get(k) || { key: k, name: s.player.name, played: 0, won: 0, sum: 0, best: null };
-    r.played++; if (s.place === 1) r.won++;
+    const k = personKey(s.player), r = map.get(k) || { key: k, name: s.player.name, played: 0, won: 0, sum: 0, places: 0, best: null };
+    r.played++; r.places += s.place; if (s.place === 1) r.won++;
     if (s.total != null) { r.sum += s.total; r.best = r.best == null ? s.total : Math.max(r.best, s.total); }
     map.set(k, r);
   }
-  return [...map.values()].map(r => ({ ...r, avg: r.best == null ? null : r.sum / r.played })).sort((a, b) => b.won - a.won || (b.avg ?? 0) - (a.avg ?? 0) || a.name.localeCompare(b.name, 'nl'));
+  return [...map.values()].map(r => ({ ...r, avg: r.best == null ? null : r.sum / r.played, spot: r.places / r.played })).sort((a, b) => b.won - a.won || (b.avg ?? 0) - (a.avg ?? 0) || a.name.localeCompare(b.name, 'nl'));
 }
 // Alle gespeelde spellen, laatst gespeeld eerst → [{ key, game, name, icon, count, top: [namen met de meeste winst] }]
 export function played(ms) {
@@ -74,9 +74,14 @@ export function family(ms, members, people, settings, since = '') {
     const k = personKey(a.player), r = map.get(k) || { key: k, name: named.get(k) || a.player.name.trim(), factor: a.factor, played: 0, won: 0, points: 0 };
     r.played++; if (a.place === 1) r.won++; r.points += a.points; map.set(k, r);
   }
-  const list = [...map.values()].sort((a, b) => b.points - a.points || b.won - a.won || a.name.localeCompare(b.name, 'nl'));
-  list.forEach((r, i) => { const q = list[i - 1]; r.place = q && q.points === r.points ? q.place : i + 1; });
-  return list;
+  const list = [...map.values()].map(r => ({ ...r, avg: r.points / r.played })).sort((a, b) => b.points - a.points || b.won - a.won || a.name.localeCompare(b.name, 'nl'));
+  return sortBy(list, 'points');
+}
+// Zet een stand op volgorde van één kolom en deel de plaatsen uit; gelijk op het scherm = zelfde plaats, in de volgorde die er al
+// was. Hoogste eerst, behalve bij de gemiddelde plek (spot): daar is laag het best.
+export function sortBy(list, key) {
+  const v = r => Math.round((r[key] ?? 0) * 10) * (key === 'spot' ? -1 : 1), out = list.slice().sort((a, b) => v(b) - v(a));
+  let place = 0; return out.map((r, i) => { if (!i || v(out[i - 1]) !== v(r)) place = i + 1; return { ...r, place }; });
 }
 // Spellen die je het laatst speelde bovenaan; de rest op de gewone volgorde
 export function recentFirst(games, ms) {
