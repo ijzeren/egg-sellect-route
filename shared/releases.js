@@ -10,6 +10,12 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.39.0', date: '2026-12-25', title: 'Familiestand met het hele gezin',
+    notes: [
+      { app: 'scores', text: 'De familiestand telt nu alleen potjes waar het hele gezin aan meedeed. Wil je alles meenemen? Zet Alle potjes meetellen aan.', kb: 'familiestand' },
+    ],
+  },
+  {
     version: '3.38.1', date: '2026-12-22', title: 'Standen sorteren in Spelscores',
     notes: [
       { app: 'scores', text: 'In de familiestand zie je nu hoeveel potjes iemand speelde, en het gemiddelde aantal winstpunten per potje.', kb: 'familiestand' },

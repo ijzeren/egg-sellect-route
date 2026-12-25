@@ -739,13 +739,16 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Een ronde van Swapybara of een ander spel met rondes verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
   },
   {
-    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-22', version: '3.38.1',
+    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-25', version: '3.39.0',
     body: `<p>De <b>Familiestand</b> staat bovenaan in <b>Spelscores</b>. Alle spellen tellen mee, van dit jaar of van altijd.</p>
 <h3>Wat zie je in de stand?</h3>
 <ul><li><b>Punten</b>: alle winstpunten bij elkaar.</li>
 <li><b>Gem.</b>: het gemiddelde aantal winstpunten per potje. Handig als de een vaker meespeelt dan de ander.</li>
 <li><b>Potjes</b>: hoeveel potjes iemand speelde. <b>Winst</b>: hoe vaak iemand won.</li></ul>
 <p>Tik op een kop om daarop te sorteren. De app onthoudt je keuze op deze telefoon.</p>
+<h3>Alleen met het hele gezin</h3>
+<p>De familiestand telt alleen potjes waar iedereen van het gezin aan meedeed. Deed er ook een gast mee? Dan telt het potje gewoon. Zet je <b>Alle potjes meetellen</b> aan, dan tellen ook de andere potjes mee. De keuze geldt voor deze telefoon.</p>
+<p>Staat de schakelaar uit, dan zie je eronder wie er bij het hele gezin horen. Een gezinsbeheerder past dat aan bij <b>Spelers en factor</b>. Speelt een gezinslid nooit mee? Zet die daar uit.</p>
 <h3>Zo krijg je winstpunten</h3>
 <ul><li>De winnaar krijgt bij twee spelers 10 punten voor een kort spel, 15 voor een gemiddeld en 20 voor een lang spel. Voor elke speler meer komen er 2 punten bij.</li>
 <li>Nummer 2 krijgt 65 procent daarvan, nummer 3 45 procent, nummer 4 30 procent. Daarna wordt het steeds minder.</li>

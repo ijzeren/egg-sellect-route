@@ -14,7 +14,7 @@ const SET = appSettings(APP, () => { if (!typing()) render(); });
 const feat = id => SET.feat(id);
 const DKEY = `${FAMILY}:data`;
 let data = Object.assign({ matches: [], members: [] }, (FAMILY && storage.get(APP, DKEY)) || {});
-let ui = { view: 'home', id: null, game: null, picked: [], guests: [], round: null, input: null, player: null, open: null, follow: storage.get(APP, 'follow', true), span: storage.get(APP, 'span', 'year'), sort: storage.get(APP, 'sort', {}), quick: null };
+let ui = { view: 'home', id: null, game: null, picked: [], guests: [], round: null, input: null, player: null, open: null, follow: storage.get(APP, 'follow', true), span: storage.get(APP, 'span', 'year'), every: storage.get(APP, 'every', false), sort: storage.get(APP, 'sort', {}), quick: null };
 let loading = false, offline = false, writes = 0;
 const persist = () => storage.set(APP, DKEY, data);
 const match = () => data.matches.find(m => m.id === ui.id);
@@ -126,11 +126,12 @@ const personOf = p => R.personOf(people(), p, R.rolesOf(data.members));
 const since = () => ui.span === 'year' ? today().slice(0, 4) + '-01-01' : '';
 const fmtFactor = n => n.toLocaleString('nl-NL');
 function familySection() {
-  const r = R.family(data.matches, data.members, people(), points(), since());
+  const r = R.family(data.matches, data.members, people(), points(), since(), !ui.every), all = R.household(data.matches, data.members, people()).map(p => p.name);
   if (!r.length && !R.finished(data.matches).length) return '';
-  return sec('Familiestand', `${seg([['year', 'Dit jaar'], ['all', 'Altijd']], ui.span, 'span')}<div style="height:10px"></div>`
+  return sec('Familiestand', `${seg([['year', 'Dit jaar'], ['all', 'Altijd']], ui.span, 'span')}<div style="height:10px"></div>
+    <div class="grp"><div class="cell"><span class="tx"><span class="tt">Alle potjes meetellen</span><span class="st">${ui.every ? 'Ook als niet iedereen meedeed' : `Nu alleen met ${all.length ? esc(new Intl.ListFormat('nl').format(all)) : 'het hele gezin'} samen`}</span></span>${toggle(ui.every, 'every', 'Alle potjes meetellen, ook als niet iedereen meedeed')}</div></div><div style="height:10px"></div>`
     + (r.length ? board('family', [['points', 'Punten', 'alle winstpunten samen', x => x.points], ['avg', 'Gem.', 'gemiddelde winstpunten per potje', x => R.fmtAvg(x.avg)], PLAYED, WON], r,
-      x => `${x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : `${x.place}.`} ${esc(x.name)}${x.factor !== 1 ? `<small>× ${fmtFactor(x.factor)}</small>` : ''}`) : '<div class="card"><p class="muted">Nog geen uitslagen in deze periode.</p></div>'),
+      x => `${x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : `${x.place}.`} ${esc(x.name)}${x.factor !== 1 ? `<small>× ${fmtFactor(x.factor)}</small>` : ''}`) : `<div class="card"><p class="muted">${ui.every ? 'Nog geen uitslagen in deze periode.' : 'Nog geen potjes met het hele gezin in deze periode. Zet de schakelaar aan om alle potjes te zien.'}</p></div>`),
     `Tik op een kop om te sorteren. Gem. is het aantal winstpunten per potje. Hoe hoger je eindigt, hoe meer winstpunten. <button class="link" data-a="go" data-v="people" style="min-height:0">Spelers en factor</button> · <button class="link" data-a="go" data-v="points" style="min-height:0">Winstpunten per spel</button>`);
 }
 function vPeople() {
@@ -140,7 +141,7 @@ function vPeople() {
       ${s.on ? `<select class="factor" data-c="factor" data-k="${esc(k)}" aria-label="Factor van ${esc(p.name)}" ${adm ? '' : 'disabled'}>${R.FACTORS.map(f => `<option value="${f}" ${f === s.factor ? 'selected' : ''}>× ${fmtFactor(f)}</option>`).join('')}</select>` : ''}
       <button class="toggle" role="switch" aria-checked="${s.on}" aria-label="${esc(p.name)} telt mee" data-a="counts" data-k="${esc(k)}" ${adm ? '' : 'disabled'}></button></div>`; }).join('')}</div>`
     + (adm ? `<form class="add" data-f="person" style="margin-top:12px"><input id="person" maxlength="30" placeholder="Iemand zonder account" aria-label="Iemand zonder account" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="btn" type="submit" aria-label="Toevoegen">＋</button></form>` : '')
-    + `<p class="sec-f">Volwassenen hebben factor 1, kinderen 1,3. Je winstpunten gaan keer je factor, altijd naar boven afgerond. Een kind dat één plek lager eindigt, krijgt zo bijna evenveel. De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor eerdere potjes.${adm ? '' : ' Dit stelt de gezinsbeheerder in.'}</p></main>`;
+    + `<p class="sec-f">Volwassenen hebben factor 1, kinderen 1,3. Je winstpunten gaan keer je factor, altijd naar boven afgerond. Een kind dat één plek lager eindigt, krijgt zo bijna evenveel. De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor eerdere potjes. Wie hier aan staat, hoort bij het hele gezin.${adm ? '' : ' Dit stelt de gezinsbeheerder in.'}</p></main>`;
 }
 async function setPerson(key, change) {
   const p = candidates().find(x => R.personKey(x) === key);
@@ -308,6 +309,7 @@ document.addEventListener('click', ev => {
     case 'gpoints': go('gpoints', { game: el.dataset.g }); break;
     case 'size': run(el, () => setPoints(() => ({ size: el.dataset.v }))); break;
     case 'stdpoints': run(el, () => setPoints(() => null)); break;
+    case 'every': ui.every = !ui.every; storage.set(APP, 'every', ui.every); render(); break;
     case 'span': ui.span = el.dataset.v; storage.set(APP, 'span', ui.span); render(); break;
     case 'counts': { const p = candidates().find(x => R.personKey(x) === el.dataset.k); run(el, () => setPerson(el.dataset.k, { on: !personOf(p).on })); break; }
     case 'quick': go('quick', { guests: [], quick: { id: null, title: '', date: today(), size: 'short', order: [] } }); break;

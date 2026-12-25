@@ -193,6 +193,16 @@ test('stand per spel: ook per losse uitslag, zonder punten', () => {
   assert.deepEqual(R.ranking(ms, 'quick:uno').map(r => [r.played, r.won, r.avg, r.best, r.spot]), [[2, 1, null, null, 1.5], [2, 1, null, null, 1.5]]);
 });
 
+test('familiestand: alleen potjes met het hele gezin', () => {
+  const mem = [{ user_id: 'uo', name: 'Ouder', role: 'admin' }], people = { 'n:kind': { name: 'Kind', on: true } };
+  const ms = [quick('Uno', [{ player: P1 }, { player: P2 }, { player: P3 }]), quick('Uno', [{ player: P1 }, { player: P3 }]), quick('Uno', [{ player: P2 }, { player: P3 }])];
+  assert.deepEqual(R.household(ms, mem, people).map(p => p.name), ['Ouder', 'Kind'], 'gast hoort er niet bij');
+  assert.deepEqual(R.family(ms, mem, people, {}, '', true).map(r => [r.name, r.played]), [['Ouder', 1], ['Kind', 1]], 'met gast erbij telt wel');
+  assert.deepEqual(R.family(ms, mem, people, {}).map(r => [r.name, r.played]), [['Ouder', 2], ['Kind', 2]]);
+  assert.deepEqual(R.family(ms, [...mem, { user_id: 'x', name: 'X', role: 'member' }], people, {}, '', true), [], 'iemand ontbreekt altijd');
+  assert.equal(R.family(ms, [...mem, { user_id: 'x', name: 'X', role: 'member' }], { ...people, 'u:x': { on: false } }, {}, '', true).length, 2, 'uitgezet lid hoeft niet mee te doen');
+});
+
 test('standen sorteren: totaal, gemiddelde per potje, aantal potjes', () => {
   const win = p => quick('Uno', [{ player: p }, { player: P3 }]); // gemiddeld spel, twee spelers: 15 en 10
   const ms = [win(P1), win(P1), quick('Uno', [{ player: P3 }, { player: P1 }]), win(P2)];
