@@ -14,7 +14,7 @@ const SET = appSettings(APP, () => { if (!typing()) render(); });
 const feat = id => SET.feat(id);
 const DKEY = `${FAMILY}:data`;
 let data = Object.assign({ matches: [], members: [] }, (FAMILY && storage.get(APP, DKEY)) || {});
-let ui = { view: 'home', id: null, game: null, picked: [], guests: [], round: null, input: null, player: null, open: null, follow: storage.get(APP, 'follow', true), span: storage.get(APP, 'span', 'year'), quick: null };
+let ui = { view: 'home', id: null, game: null, picked: [], guests: [], round: null, input: null, player: null, open: null, follow: storage.get(APP, 'follow', true), span: storage.get(APP, 'span', 'year'), sort: storage.get(APP, 'sort', {}), quick: null };
 let loading = false, offline = false, writes = 0;
 const persist = () => storage.set(APP, DKEY, data);
 const match = () => data.matches.find(m => m.id === ui.id);
@@ -96,9 +96,20 @@ async function saveRound() {
 /* ---------- scherm ---------- */
 const title = m => { const g = gameOf(m.game); return m.finished_at ? `🏆 ${esc(R.names(R.winners(m)))}` : `${g.icon} ${g.name}`; };
 const cell = m => { const g = gameOf(m.game); return `<button class="cell" data-a="open" data-id="${esc(m.id)}"><span class="tx"><span class="tt">${title(m)}</span><span class="st">${m.finished_at ? `${esc(R.gameName(m))} · ` : `${g.progress(m)} · `}${fmtDate(m.played_on)} · ${m.players.map(p => esc(p.name)).join(', ')}</span></span>${CHEV}</button>`; };
+/* stand als tabel; tik op een kop om op die kolom te sorteren. cols = [[sleutel, kop, uitleg voor schermlezers, waarde]] */
+const sorted = (which, cols) => cols.some(c => c[0] === ui.sort[which]) ? ui.sort[which] : cols[0][0];
+function board(which, cols, list, name) {
+  const key = sorted(which, cols);
+  return `<table class="board sort"><thead><tr><th scope="col">Speler</th>${cols.map(([k, t, l]) => `<th scope="col" ${k === key ? `aria-sort="${k === 'spot' ? 'ascending' : 'descending'}"` : ''}><button data-a="sort" data-t="${which}" data-k="${k}" aria-label="Sorteer op ${l}">${t}</button></th>`).join('')}</tr></thead><tbody>${R.sortBy(list, key).map(x =>
+    `<tr><th scope="row">${name(x)}</th>${cols.map(([k, , , f]) => `<td${k === key ? ' class="tot"' : ''}>${f(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+const PLAYED = ['played', 'Potjes', 'aantal gespeelde potjes', x => x.played], WON = ['won', 'Winst', 'aantal keer gewonnen', x => x.won];
 function rankTable(key) {
-  const r = R.ranking(data.matches, key), pts = r.some(x => x.best != null); if (!r.length) return '';
-  return `<table class="board${pts ? '' : ' fam'}"><thead><tr><th scope="col">Speler</th><th scope="col">Winst</th><th scope="col">Keer</th>${pts ? '<th scope="col">Gem.</th><th scope="col">Beste</th>' : ''}</tr></thead><tbody>${r.map(x => `<tr><th scope="row">${esc(x.name)}</th><td class="tot">${x.won}</td><td>${x.played}</td>${pts ? `<td>${R.fmtAvg(x.avg)}</td><td>${x.best}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  const r = R.ranking(data.matches, key); if (!r.length) return '';
+  const pts = r.some(x => x.best != null);
+  return board('game', pts ? [WON, PLAYED, ['avg', 'Gem.', 'gemiddelde score per potje', x => R.fmtAvg(x.avg)], ['best', 'Beste', 'beste score', x => x.best]]
+    : [WON, PLAYED, ['spot', 'Plek', 'gemiddelde plek', x => R.fmtAvg(x.spot)]], r, x => esc(x.name))
+    + `<p class="sec-f">Tik op een kop om te sorteren. ${pts ? 'Gem. is de gemiddelde score per potje.' : 'Plek is de gemiddelde plek waarop iemand eindigt.'}</p>`;
 }
 /* stand van één spel */
 function vRank() {
@@ -118,8 +129,9 @@ function familySection() {
   const r = R.family(data.matches, data.members, people(), points(), since());
   if (!r.length && !R.finished(data.matches).length) return '';
   return sec('Familiestand', `${seg([['year', 'Dit jaar'], ['all', 'Altijd']], ui.span, 'span')}<div style="height:10px"></div>`
-    + (r.length ? `<table class="board fam"><thead><tr><th scope="col">Speler</th><th scope="col">Punten</th><th scope="col">Winst</th><th scope="col">Keer</th></tr></thead><tbody>${r.map(x => `<tr><th scope="row">${x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : `${x.place}.`} ${esc(x.name)}${x.factor !== 1 ? `<small>× ${fmtFactor(x.factor)}</small>` : ''}</th><td class="tot">${x.points}</td><td>${x.won}</td><td>${x.played}</td></tr>`).join('')}</tbody></table>` : '<div class="card"><p class="muted">Nog geen uitslagen in deze periode.</p></div>'),
-    `Hoe hoger je eindigt, hoe meer winstpunten. Een lang spel of meer spelers levert meer op. <button class="link" data-a="go" data-v="people" style="min-height:0">Spelers en factor</button> · <button class="link" data-a="go" data-v="points" style="min-height:0">Winstpunten per spel</button>`);
+    + (r.length ? board('family', [['points', 'Punten', 'alle winstpunten samen', x => x.points], ['avg', 'Gem.', 'gemiddelde winstpunten per potje', x => R.fmtAvg(x.avg)], PLAYED, WON], r,
+      x => `${x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : `${x.place}.`} ${esc(x.name)}${x.factor !== 1 ? `<small>× ${fmtFactor(x.factor)}</small>` : ''}`) : '<div class="card"><p class="muted">Nog geen uitslagen in deze periode.</p></div>'),
+    `Tik op een kop om te sorteren. Gem. is het aantal winstpunten per potje. Hoe hoger je eindigt, hoe meer winstpunten. <button class="link" data-a="go" data-v="people" style="min-height:0">Spelers en factor</button> · <button class="link" data-a="go" data-v="points" style="min-height:0">Winstpunten per spel</button>`);
 }
 function vPeople() {
   const adm = SET.famAdmin(), list = candidates();
@@ -290,6 +302,7 @@ document.addEventListener('click', ev => {
     case 'again': run(el, () => start(match().game, match().players)); break;
     case 'round': { const m = match(), r = +el.dataset.r; go('round', { round: r, input: JSON.parse(JSON.stringify(m.rounds[r] || gameOf(m.game).emptyRound(m))) }); break; }
     case 'pick': { const y = window.scrollY; ui.input = gameOf(match().game).pick(ui.input, el.dataset.p, +el.dataset.v); render(); window.scrollTo(0, el.dataset.p === 'at' ? 0 : y); break; }
+    case 'sort': ui.sort = { ...ui.sort, [el.dataset.t]: el.dataset.k }; storage.set(APP, 'sort', ui.sort); render(); break;
     case 'rank1': go('rank', { rank: el.dataset.k }); break;
     case 'qsize': readQuick(); ui.quick.size = el.dataset.v; render(); break;
     case 'gpoints': go('gpoints', { game: el.dataset.g }); break;

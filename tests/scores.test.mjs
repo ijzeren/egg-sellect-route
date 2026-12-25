@@ -190,7 +190,17 @@ test('familiestand: winstpunten opgeteld, gasten niet vanzelf, periode', () => {
 test('stand per spel: ook per losse uitslag, zonder punten', () => {
   const ms = [quick('Uno', [{ player: P1 }, { player: P2 }]), quick('uno', [{ player: P2 }, { player: P1 }]), quick('Mikado', [{ player: P2 }, { player: P1 }])];
   assert.deepEqual(R.played(ms).map(x => [x.name, x.count, x.top.length]), [['Uno', 2, 2], ['Mikado', 1, 1]]);
-  assert.deepEqual(R.ranking(ms, 'quick:uno').map(r => [r.played, r.won, r.avg, r.best]), [[2, 1, null, null], [2, 1, null, null]]);
+  assert.deepEqual(R.ranking(ms, 'quick:uno').map(r => [r.played, r.won, r.avg, r.best, r.spot]), [[2, 1, null, null, 1.5], [2, 1, null, null, 1.5]]);
+});
+
+test('standen sorteren: totaal, gemiddelde per potje, aantal potjes', () => {
+  const win = p => quick('Uno', [{ player: p }, { player: P3 }]); // gemiddeld spel, twee spelers: 15 en 10
+  const ms = [win(P1), win(P1), quick('Uno', [{ player: P3 }, { player: P1 }]), win(P2)];
+  const f = R.family(ms, [], { 'n:kind': { on: true, factor: 1.3 } }, {}), top = key => R.sortBy(f, key).map(r => [r.name, r.place]);
+  assert.deepEqual(f.map(r => [r.name, r.points, r.played, R.fmtAvg(r.avg)]), [['Ouder', 40, 3, '13,3'], ['Kind', 20, 1, '20']]);
+  assert.deepEqual([top('points')[0], top('avg')[0], top('played')[0]], [['Ouder', 1], ['Kind', 1], ['Ouder', 1]]);
+  assert.deepEqual(R.sortBy([{ avg: 1.04 }, { avg: 2 }, { avg: 1 }], 'avg').map(r => r.place), [1, 2, 2], 'gelijk op het scherm = zelfde plaats');
+  assert.deepEqual(R.sortBy([{ spot: 2 }, { spot: 1.5 }], 'spot').map(r => r.spot), [1.5, 2], 'lage plek eerst');
 });
 
 const one = (game, vals, win = '') => ({ id: 't', game, played_on: '2026-12-21', created_at: '2026-12-21', finished_at: 'x', deleted: false, players: players.filter(p => p.id in vals), rounds: [{ at: 0, win, vals }] });
