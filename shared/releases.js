@@ -12,7 +12,7 @@ export const RELEASES = [
   {
     version: '3.39.0', date: '2026-12-25', title: 'Familiestand met het hele gezin',
     notes: [
-      { app: 'scores', text: 'De familiestand telt nu alleen potjes waar het hele gezin aan meedeed. Wil je alle potjes zien? Zet de schakelaar uit.', kb: 'familiestand' },
+      { app: 'scores', text: 'De familiestand telt nu alleen potjes waar het hele gezin aan meedeed. Wil je alles meenemen? Zet Alle potjes meetellen aan.', kb: 'familiestand' },
     ],
   },
   {

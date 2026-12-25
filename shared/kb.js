@@ -747,8 +747,8 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <li><b>Potjes</b>: hoeveel potjes iemand speelde. <b>Winst</b>: hoe vaak iemand won.</li></ul>
 <p>Tik op een kop om daarop te sorteren. De app onthoudt je keuze op deze telefoon.</p>
 <h3>Alleen met het hele gezin</h3>
-<p>Deze schakelaar staat standaard aan. Dan tellen alleen potjes waar iedereen van het gezin aan meedeed. Deed er ook een gast mee? Dan telt het potje gewoon. Zet je hem uit, dan tellen alle potjes. De keuze geldt voor deze telefoon.</p>
-<p>Onder de schakelaar staat wie er bij het hele gezin horen. Een gezinsbeheerder past dat aan bij <b>Spelers en factor</b>. Speelt een gezinslid nooit mee? Zet die daar uit.</p>
+<p>De familiestand telt alleen potjes waar iedereen van het gezin aan meedeed. Deed er ook een gast mee? Dan telt het potje gewoon. Zet je <b>Alle potjes meetellen</b> aan, dan tellen ook de andere potjes mee. De keuze geldt voor deze telefoon.</p>
+<p>Staat de schakelaar uit, dan zie je eronder wie er bij het hele gezin horen. Een gezinsbeheerder past dat aan bij <b>Spelers en factor</b>. Speelt een gezinslid nooit mee? Zet die daar uit.</p>
 <h3>Zo krijg je winstpunten</h3>
 <ul><li>De winnaar krijgt bij twee spelers 10 punten voor een kort spel, 15 voor een gemiddeld en 20 voor een lang spel. Voor elke speler meer komen er 2 punten bij.</li>
 <li>Nummer 2 krijgt 65 procent daarvan, nummer 3 45 procent, nummer 4 30 procent. Daarna wordt het steeds minder.</li>
