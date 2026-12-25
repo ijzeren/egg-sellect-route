@@ -67,10 +67,14 @@ export function personOf(people, p, roles) {
   const k = personKey(p), s = (people || {})[k] || {}, f = s.factor === 1.25 ? CHILD : s.factor; // 1,25 bestond tot 3.34
   return { on: s.on ?? !!p.user_id, factor: FACTORS.includes(f) ? f : roles && roles.get(k) === 'child' ? CHILD : 1 };
 }
-// Alle potjes samen. since = 'JJJJ-MM-DD' of '' (alles).
-export function family(ms, members, people, settings, since = '') {
+// Het hele gezin = iedereen die meetelt in de familiestand: gezinsleden, en namen zonder account die zijn aangezet.
+export const household = (ms, members, settings) => people(ms, members, settings).filter(p => personOf(settings, p).on);
+export const withAll = (m, ps) => { const ks = new Set(m.players.map(personKey)); return ps.every(p => ks.has(personKey(p))); };
+// Alle potjes samen. since = 'JJJJ-MM-DD' of '' (alles). whole = alleen potjes waar het hele gezin aan meedeed.
+export function family(ms, members, people, settings, since = '', whole = false) {
   const map = new Map(), named = new Map((members || []).map(m => [`u:${m.user_id}`, m.name])), roles = rolesOf(members);
-  for (const m of finished(ms).filter(x => x.played_on >= since)) for (const a of awards(m, people, settings, roles)) {
+  const all = whole ? household(ms, members, people) : [];
+  for (const m of finished(ms).filter(x => x.played_on >= since && withAll(x, all))) for (const a of awards(m, people, settings, roles)) {
     const k = personKey(a.player), r = map.get(k) || { key: k, name: named.get(k) || a.player.name.trim(), factor: a.factor, played: 0, won: 0, points: 0 };
     r.played++; if (a.place === 1) r.won++; r.points += a.points; map.set(k, r);
   }
