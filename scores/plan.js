@@ -53,12 +53,12 @@ export const defaultWin = (size, n) => SIZES[size].win + PER_PLAYER * Math.max(0
 export const winPoints = (settings, g, n) => { const w = (((settings || {})[g.id] || {}).win || {})[n]; return Number.isInteger(w) && w > 0 ? w : defaultWin(sizeOf(settings, g), n); };
 export const award = (win, place, factor = 1) => Math.ceil(+(win * SHARE[Math.min(place, SHARE.length) - 1] * factor).toFixed(6)); // toFixed: 10 × 1,1 is anders net 11,000…2
 export const timeOf = g => g.time || `± ${g.minutes} min`;
-// Winstpunten van één potje → [{ player, place, points, factor }], alleen wie meetelt
+// Winstpunten van één potje → [{ player, place, points, factor, on }]; on = hoort bij het gezin
 export function awards(m, people, settings, roles) {
   const g = gameOf(m.game), n = m.players.length, win = g.id === QUICK.id ? defaultWin(SIZES[g.size(m)] ? g.size(m) : 'mid', n) : winPoints(settings, g, n);
-  return g.standing(m).map(s => ({ ...s, ...personOf(people, s.player, roles) })).filter(s => s.on).map(s => ({ player: s.player, place: s.place, factor: s.factor, points: award(win, s.place, s.factor) }));
+  return g.standing(m).map(s => ({ ...s, ...personOf(people, s.player, roles) })).map(s => ({ player: s.player, place: s.place, factor: s.factor, on: s.on, points: award(win, s.place, s.factor) }));
 }
-// Wie telt mee en met welke factor. people = { <personKey>: { name, on, factor } }. Zonder instelling: gezinsleden wel, gasten
+// Wie hoort bij het gezin (on) en met welke factor. people = { <personKey>: { name, on, factor } }. Zonder instelling: gezinsleden wel, gasten
 // niet; volwassenen 1, kinderen (gezinsrol child) 1,3. roles = Map personKey → rol.
 export const CHILD = 1.3;
 export const FACTORS = [1, 1.1, 1.2, CHILD, 1.4, 1.5, 1.75, 2, 2.5, 3];
@@ -67,14 +67,15 @@ export function personOf(people, p, roles) {
   const k = personKey(p), s = (people || {})[k] || {}, f = s.factor === 1.25 ? CHILD : s.factor; // 1,25 bestond tot 3.34
   return { on: s.on ?? !!p.user_id, factor: FACTORS.includes(f) ? f : roles && roles.get(k) === 'child' ? CHILD : 1 };
 }
-// Het hele gezin = iedereen die meetelt in de familiestand: gezinsleden, en namen zonder account die zijn aangezet.
+// Het hele gezin: gezinsleden, en namen zonder account die zijn aangezet.
 export const household = (ms, members, settings) => people(ms, members, settings).filter(p => personOf(settings, p).on);
 export const withAll = (m, ps) => { const ks = new Set(m.players.map(personKey)); return ps.every(p => ks.has(personKey(p))); };
-// Alle potjes samen. since = 'JJJJ-MM-DD' of '' (alles). whole = alleen potjes waar het hele gezin aan meedeed.
+// Alle potjes samen. since = 'JJJJ-MM-DD' of '' (alles). whole = alleen potjes waar het hele gezin aan meedeed,
+// met alleen het gezin in de lijst. Anders alle potjes, met iedereen die meedeed (ook gasten).
 export function family(ms, members, people, settings, since = '', whole = false) {
   const map = new Map(), named = new Map((members || []).map(m => [`u:${m.user_id}`, m.name])), roles = rolesOf(members);
   const all = whole ? household(ms, members, people) : [];
-  for (const m of finished(ms).filter(x => x.played_on >= since && withAll(x, all))) for (const a of awards(m, people, settings, roles)) {
+  for (const m of finished(ms).filter(x => x.played_on >= since && withAll(x, all))) for (const a of awards(m, people, settings, roles).filter(a => a.on || !whole)) {
     const k = personKey(a.player), r = map.get(k) || { key: k, name: named.get(k) || a.player.name.trim(), factor: a.factor, played: 0, won: 0, points: 0 };
     r.played++; if (a.place === 1) r.won++; r.points += a.points; map.set(k, r);
   }

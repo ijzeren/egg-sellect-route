@@ -177,12 +177,12 @@ test('factor: volwassene 1, kind 1,3, instelling gaat voor', () => {
   assert.equal(R.personOf({ 'n:kind': { on: true, factor: 99 } }, P2).factor, 1);
 });
 
-test('familiestand: winstpunten opgeteld, gasten niet vanzelf, periode', () => {
+test('familiestand: winstpunten opgeteld, periode', () => {
   const ms = [quick('Uno', [{ player: P1 }, { player: P2 }, { player: P3 }]), quick('Uno', [{ player: P2 }, { player: P1 }], { played_on: '2025-05-01' })]; // gemiddeld: 17 en 15
   const mem = [{ user_id: 'uo', name: 'Ouder', role: 'admin' }], people = { 'n:kind': { name: 'Kind', on: true, factor: 1.3 } };
-  assert.deepEqual(R.family(ms, mem, {}, {}).map(r => [r.name, r.points]), [['Ouder', 27]]);
-  assert.deepEqual(R.family(ms, mem, people, {}).map(r => [r.name, r.points, r.won, r.played, r.place]), [['Kind', 35, 1, 2, 1], ['Ouder', 27, 1, 2, 2]]);
-  assert.deepEqual(R.family(ms, mem, people, {}, '2026-01-01').map(r => [r.name, r.points]), [['Ouder', 17], ['Kind', 15]]);
+  assert.deepEqual(R.family([ms[0]], mem, {}, {}).map(r => [r.name, r.points]), [['Ouder', 17], ['Kind', 12], ['Gast', 8]], 'alle spelers, ook gasten');
+  assert.deepEqual(R.family(ms, mem, people, {}).map(r => [r.name, r.points, r.won, r.played, r.place]), [['Kind', 35, 1, 2, 1], ['Ouder', 27, 1, 2, 2], ['Gast', 8, 0, 1, 3]]);
+  assert.deepEqual(R.family(ms, mem, people, {}, '2026-01-01').map(r => [r.name, r.points]), [['Ouder', 17], ['Kind', 15], ['Gast', 8]]);
   assert.ok(R.people([], mem, people).some(p => p.name === 'Kind'), 'naam uit de instelling is te kiezen');
   assert.deepEqual(R.family([quick('Uno', [{ player: P1 }, { player: { name: 'X', user_id: 'x' }, tie: true }])], [], {}, {}).map(r => r.points), [15, 15], 'gelijk = evenveel');
 });
@@ -197,8 +197,8 @@ test('familiestand: alleen potjes met het hele gezin', () => {
   const mem = [{ user_id: 'uo', name: 'Ouder', role: 'admin' }], people = { 'n:kind': { name: 'Kind', on: true } };
   const ms = [quick('Uno', [{ player: P1 }, { player: P2 }, { player: P3 }]), quick('Uno', [{ player: P1 }, { player: P3 }]), quick('Uno', [{ player: P2 }, { player: P3 }])];
   assert.deepEqual(R.household(ms, mem, people).map(p => p.name), ['Ouder', 'Kind'], 'gast hoort er niet bij');
-  assert.deepEqual(R.family(ms, mem, people, {}, '', true).map(r => [r.name, r.played]), [['Ouder', 1], ['Kind', 1]], 'met gast erbij telt wel');
-  assert.deepEqual(R.family(ms, mem, people, {}).map(r => [r.name, r.played]), [['Ouder', 2], ['Kind', 2]]);
+  assert.deepEqual(R.family(ms, mem, people, {}, '', true).map(r => [r.name, r.played]), [['Ouder', 1], ['Kind', 1]], 'met gast erbij telt wel, gast niet in de lijst');
+  assert.deepEqual(R.family(ms, mem, people, {}).map(r => [r.name, r.played]).sort(), [['Gast', 3], ['Kind', 2], ['Ouder', 2]], 'alle potjes: iedereen');
   assert.deepEqual(R.family(ms, [...mem, { user_id: 'x', name: 'X', role: 'member' }], people, {}, '', true), [], 'iemand ontbreekt altijd');
   assert.equal(R.family(ms, [...mem, { user_id: 'x', name: 'X', role: 'member' }], { ...people, 'u:x': { on: false } }, {}, '', true).length, 2, 'uitgezet lid hoeft niet mee te doen');
 });
@@ -206,7 +206,7 @@ test('familiestand: alleen potjes met het hele gezin', () => {
 test('standen sorteren: totaal, gemiddelde per potje, aantal potjes', () => {
   const win = p => quick('Uno', [{ player: p }, { player: P3 }]); // gemiddeld spel, twee spelers: 15 en 10
   const ms = [win(P1), win(P1), quick('Uno', [{ player: P3 }, { player: P1 }]), win(P2)];
-  const f = R.family(ms, [], { 'n:kind': { on: true, factor: 1.3 } }, {}), top = key => R.sortBy(f, key).map(r => [r.name, r.place]);
+  const f = R.family(ms, [], { 'n:kind': { on: true, factor: 1.3 } }, {}).filter(r => r.name !== 'Gast'), top = key => R.sortBy(f, key).map(r => [r.name, r.place]);
   assert.deepEqual(f.map(r => [r.name, r.points, r.played, R.fmtAvg(r.avg)]), [['Ouder', 40, 3, '13,3'], ['Kind', 20, 1, '20']]);
   assert.deepEqual([top('points')[0], top('avg')[0], top('played')[0]], [['Ouder', 1], ['Kind', 1], ['Ouder', 1]]);
   assert.deepEqual(R.sortBy([{ avg: 1.04 }, { avg: 2 }, { avg: 1 }], 'avg').map(r => r.place), [1, 2, 2], 'gelijk op het scherm = zelfde plaats');
