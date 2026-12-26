@@ -410,7 +410,8 @@ vorige versie van de app blijft gewoon werken.
 ## Nieuwe app Brawl Stars-vergelijker (v3.40.0)
 Doe dit **vóór** je v3.40.0 pusht. Alleen nieuwe tabellen; bestaande gegevens veranderen niet.
 
-1. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
+1. Op je telefoon: plak [`brawl-live.sql`](brawl-live.sql) in de SQL Editor (tabellen én cron, dus stap 1 en 4).
+   Anders: **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
    Nieuw: `brawl_players` (per gezin), `brawl_brawlers`, `brawl_stats`, `brawl_seen`, `brawl_state` en de functies
    `brawl_ingest` (alleen de server) en `brawl_rates`. Controle:
    `select has_table_privilege('authenticated', 'brawl_seen', 'select');` → `false`.
