@@ -771,6 +771,29 @@ De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor e
 <li>Tik de spelers aan in de volgorde van de uitslag: eerst de winnaar. Gelijk? Kies <b>Gelijk met vorige</b>.</li>
 <li>Tik op <b>Bewaar</b>. Een eerdere datum kiezen kan ook.</li></ol>`,
   },
+  {
+    slug: 'brawl-vergelijker', app: 'brawl', title: 'Brawl Stars-vergelijker: welke knokker kies je?', updated: '2026-12-26', version: '3.40.0',
+    body: `<p>De <b>Brawl Stars-vergelijker</b> laat per speltype zien welke knokker de meeste kans heeft om te winnen. De app kijkt daarbij naar de knokkers die jij hebt. Een beheerder zet de app aan bij <b>Gezin → Apps</b> in het startscherm.</p>
+<h3>Knokkers invullen</h3>
+<ol><li>Tik op <b>Spelers</b> en dan op <b>Speler toevoegen</b>. Kies iemand uit het gezin of vul een naam in.</li>
+<li>Tik op <b>Ophalen met spelerstag</b>. De tag staat in Brawl Stars bij je profiel en begint met #.</li>
+<li>Tik op <b>Knokkers ophalen</b>. Alle knokkers staan er nu in, met hun niveau.</li></ol>
+<p>Daarna komen nieuwe knokkers en niveaus er vanzelf bij als je de app opent. Geen spelerstag bij de hand? Kies <b>Zelf aanvinken</b>. Dan weet de app de niveaus niet.</p>
+<h3>Een knokker kiezen</h3>
+<ol><li>Kies bovenaan voor wie je kijkt, of kies <b>Iedereen</b>.</li>
+<li>Tik op een speltype. Bovenaan staan de speltypes die nu in het spel te kiezen zijn.</li>
+<li>Je ziet de beste drie, en daaronder de rest.</li></ol>
+<ul><li><b>Alleen sterke knokkers</b> verbergt knokkers die 3 of meer niveaus lager zijn dan je sterkste. Daar win je minder makkelijk mee.</li>
+<li><b>Sterk, maar nog niet in bezit</b> laat knokkers zien die het hier beter doen dan jouw beste.</li>
+<li>Tik op een knokker om te zien in welke speltypes die goed is.</li></ul>
+<h3>Waar komen de winstkansen vandaan?</h3>
+<p>De app telt elk half uur echte potjes van spelers op de ranglijst van de wereld en van Nederland. De laatste 14 dagen tellen mee. Vriendschappelijke potjes en gelijkspel tellen niet mee.</p>
+<ul><li>Bij Showdown is er geen winnaar. Daar zie je de kans op de top 4, of op de top 2 als je in een team speelt.</li>
+<li>Is een knokker weinig gespeeld? Dan rekent de app voorzichtig en komt hij dichter bij het gemiddelde uit.</li>
+<li>Het zijn potjes van topspelers. Voor jou kan het anders zijn: een knokker die je goed kent, is vaak de beste keuze.</li>
+<li>Twee procent verschil of minder is ongeveer gelijk.</li></ul>
+<p>De lijst met knokkers wordt elke dag bijgewerkt. Deze app is niet van Supercell en wordt niet door Supercell gesteund.</p>`,
+  },
 ];
 
 export const kbBySlug = slug => KB.find(a => a.slug === slug);

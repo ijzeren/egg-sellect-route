@@ -17,6 +17,7 @@ De huis-gezinsapp (voorheen "familie-app"). De apps van het gezin onder één ic
 | `/wishlist/` | **Verlanglijstje** — lijstjes per persoon: privé, voor het gezin of openbaar met een link (`list.html#…`, zonder account); de anderen kunnen "Ik koop dit" kiezen zonder dat de eigenaar het ziet |
 | `/packing/` | **Paklijsten** — paklijsten en checklists, gedeeld met het gezin of alleen voor jezelf; vakanties met gekoppelde lijsten (ook in de Agenda) en wie wat meeneemt |
 | `/scores/` | **Spelscores** — scores per spel met de eigen puntentelling; Swapybara, Yahtzee, Bokken Schieten, Catan, Dominion, El Dorado, Carcassonne, Frank's Zoo, Agricola, Machiavelli, Wingspan en Vogelvrij; losse uitslagen van andere spellen en een familiestand met een factor per persoon |
+| `/brawl/` | **Brawl Stars-vergelijker** — welke knokker heeft per speltype de meeste kans om te winnen, met de knokkers die ieder zelf heeft (spelerstag of zelf aanvinken) |
 
 Een gezin (in de database een *team*) heeft meerdere gebruikers met een rol (beheerder, lid, kind); aansluiten gaat
 met een code. Per gezin staan apps aan of uit, per lid regel je toegang en rol in een app. Inloggen, gezin, leden,
@@ -67,6 +68,7 @@ Engels, schermteksten in het Nederlands.
 | `wishlist/` | Verlanglijstje: `app.js` (schermen, opslaan), `plan.js` (lijsten, prijs, link, delen; testbaar), `list.html` + `list.js` (openbare pagina van één lijst) |
 | `packing/` | Paklijsten: `app.js` (schermen, afvinken), `plan.js` (kopjes, voortgang, invoer splitsen, voorbeeldlijsten; testbaar) |
 | `scores/` | Spelscores: `app.js` (schermen), `plan.js` (stand, spelers; testbaar), `games/` (**een spel toevoegen = één module hier**; `swapybara.js` per ronde, `bokkenschieten.js` met een vrij aantal rondes, `yahtzee.js` met een scorekaart, `tally.js` voor spellen met één telling aan het eind, `quick.js` losse uitslag; testbaar). Wie meetelt in de familiestand en de factor: `team_apps.settings.people`, winstpunten per spel: `settings.points` (alleen de gezinsbeheerder) |
+| `brawl/` | Brawl Stars-vergelijker: `app.js` (schermen), `plan.js` (winstkansen, beste keuze; testbaar). Knokkers, potjes tellen en spelers ophalen: Edge Function `supabase/functions/brawl/` (`brawl.mjs` testbaar), elk half uur via `supabase/cron.sql` |
 | `sw.js` | offline werken en updates voor alles; **verhoog `VERSION` bij elke wijziging** en zet nieuwe bestanden in `ASSETS` |
 | `config.js` | koppeling met Supabase (leeg = alleen op deze telefoon) |
 | `manifest.webmanifest`, `icon-*.png` | naam en icoon op het beginscherm |

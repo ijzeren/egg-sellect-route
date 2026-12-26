@@ -10,6 +10,14 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.40.0', date: '2026-12-26', title: 'Nieuwe app: Brawl Stars-vergelijker',
+    notes: [
+      { app: 'brawl', text: 'Nieuw: kies een speltype en zie welke van jouw knokkers de meeste kans heeft om te winnen. Een beheerder zet de app aan bij Gezin → Apps.', kb: 'brawl-vergelijker' },
+      { app: 'brawl', text: 'Vul je spelerstag in en al je knokkers met hun niveau staan er meteen in. Zelf aanvinken kan ook.', kb: 'brawl-vergelijker' },
+      { app: 'brawl', text: 'Nieuwe knokkers en winstkansen komen er vanzelf bij.', kb: 'brawl-vergelijker' },
+    ],
+  },
+  {
     version: '3.39.1', date: '2026-12-26', title: 'Ook gasten in de stand',
     notes: [
       { app: 'scores', text: 'Zet Alle potjes en spelers aan en je ziet iedereen die meedeed, ook gasten. Staat hij uit, dan zie je de familiestand.', kb: 'familiestand' },

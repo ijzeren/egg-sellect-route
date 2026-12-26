@@ -407,6 +407,30 @@ vorige versie van de app blijft gewoon werken.
 
 `pack_trips` is te lezen met Paklijsten of Agenda, en te wijzigen met Paklijsten. **Terug:** `git revert` is genoeg.
 
+## Nieuwe app Brawl Stars-vergelijker (v3.40.0)
+Doe dit **vóór** je v3.40.0 pusht. Alleen nieuwe tabellen; bestaande gegevens veranderen niet.
+
+1. **SQL Editor** (of `npx supabase db query --remote -f supabase/schema.sql`): voer [`schema.sql`](schema.sql) opnieuw uit.
+   Nieuw: `brawl_players` (per gezin), `brawl_brawlers`, `brawl_stats`, `brawl_seen`, `brawl_state` en de functies
+   `brawl_ingest` (alleen de server) en `brawl_rates`. Controle:
+   `select has_table_privilege('authenticated', 'brawl_seen', 'select');` → `false`.
+2. **Sleutel van Supercell** (doet de eigenaar zelf): op https://developer.brawlstars.com een sleutel maken met IP-adres
+   `45.79.218.79`. Dat is de tussenserver van RoyaleAPI (https://docs.royaleapi.com): Supercell wil een vast adres en dat
+   hebben Edge Functions niet. De sleutel gaat dus langs RoyaleAPI; hij geeft alleen toegang tot openbare spelgegevens.
+   Zet hem bij Edge Functions → Secrets als `BRAWL_API_KEY`. Zonder sleutel werkt alleen de lijst met knokkers.
+3. **Edge Function** uitrollen: `npx supabase functions deploy brawl --project-ref istqegonfkfrkyddfajd --no-verify-jwt`
+4. **Cron**: voer [`cron.sql`](cron.sql) opnieuw uit (nieuw: `thuis-brawl`, elk half uur). Controle na een half uur:
+   `select value from brawl_state where key = 'public';` → `connected: true` en een verse `stats_at`.
+5. Na de push: een gezinsbeheerder zet de app aan bij **Gezin → Apps**.
+
+Winstkansen komen niet uit een bestaande lijst: de functie telt de potjes van 60 spelers per keer (top 200 van de wereld en van
+Nederland). Bewaard blijven alleen tellingen (30 dagen) en 5 dagen lang een code per potje; geen gegevens van die spelers.
+**Terug:** `git revert`, en `select cron.unschedule('thuis-brawl');`. De tabellen mogen blijven.
+
+Getest op een lokale Postgres 16 met PostgREST en de functie in Deno (26 dec 2026), met een nagebouwde Brawl Stars-server:
+`schema.sql` twee keer zonder fouten; iemand buiten het gezin en een kind zonder toegang zien niets; de app kan tellingen niet
+wijzigen; 25 rondes tellen zonder dubbele potjes. Nog niet getest met de echte servers of een kopie van productie.
+
 ## Nieuwe apps Verlanglijstje, Paklijsten en Spelscores (v3.30.0)
 Doe dit **vóór** je v3.30.0 pusht. Alleen nieuwe tabellen; bestaande gegevens veranderen niet.
 Alles in één keer (tabellen, controle en daarna live): [`scripts/go-live.sh`](../scripts/go-live.sh); het commando staat bovenin.
