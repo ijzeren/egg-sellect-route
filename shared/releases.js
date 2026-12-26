@@ -10,6 +10,12 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.39.1', date: '2026-12-26', title: 'Ook gasten in de stand',
+    notes: [
+      { app: 'scores', text: 'Zet Alle potjes en spelers aan en je ziet iedereen die meedeed, ook gasten. Staat hij uit, dan zie je de familiestand.', kb: 'familiestand' },
+    ],
+  },
+  {
     version: '3.39.0', date: '2026-12-25', title: 'Familiestand met het hele gezin',
     notes: [
       { app: 'scores', text: 'De familiestand telt nu alleen potjes waar het hele gezin aan meedeed. Wil je alles meenemen? Zet Alle potjes meetellen aan.', kb: 'familiestand' },

@@ -739,7 +739,7 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <p>Een ronde van Swapybara of een ander spel met rondes verkeerd ingevuld? Tik in de tabel op <b>R1</b> of een andere ronde en pas hem aan. De app rekent alles opnieuw uit. Op het beginscherm van de app staat de stand: wie het vaakst wint, het gemiddelde en de beste score.</p>`,
   },
   {
-    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-25', version: '3.39.0',
+    slug: 'familiestand', app: 'scores', title: 'Familiestand, stand per spel en losse uitslagen', updated: '2026-12-26', version: '3.39.1',
     body: `<p>De <b>Familiestand</b> staat bovenaan in <b>Spelscores</b>. Alle spellen tellen mee, van dit jaar of van altijd.</p>
 <h3>Wat zie je in de stand?</h3>
 <ul><li><b>Punten</b>: alle winstpunten bij elkaar.</li>
@@ -747,7 +747,7 @@ Bij elk ding staat onder <b>Verloop</b> wat er gebeurde: uitgeleend, doorgeleend
 <li><b>Potjes</b>: hoeveel potjes iemand speelde. <b>Winst</b>: hoe vaak iemand won.</li></ul>
 <p>Tik op een kop om daarop te sorteren. De app onthoudt je keuze op deze telefoon.</p>
 <h3>Alleen met het hele gezin</h3>
-<p>De familiestand telt alleen potjes waar iedereen van het gezin aan meedeed. Deed er ook een gast mee? Dan telt het potje gewoon. Zet je <b>Alle potjes meetellen</b> aan, dan tellen ook de andere potjes mee. De keuze geldt voor deze telefoon.</p>
+<p>De familiestand telt alleen potjes waar iedereen van het gezin aan meedeed. Deed er ook een gast mee? Dan telt het potje gewoon, maar de gast staat niet in de lijst. Zet je <b>Alle potjes en spelers</b> aan, dan tellen alle potjes mee en zie je iedereen die meedeed, ook gasten. De keuze geldt voor deze telefoon.</p>
 <p>Staat de schakelaar uit, dan zie je eronder wie er bij het hele gezin horen. Een gezinsbeheerder past dat aan bij <b>Spelers en factor</b>. Speelt een gezinslid nooit mee? Zet die daar uit.</p>
 <h3>Zo krijg je winstpunten</h3>
 <ul><li>De winnaar krijgt bij twee spelers 10 punten voor een kort spel, 15 voor een gemiddeld en 20 voor een lang spel. Voor elke speler meer komen er 2 punten bij.</li>
@@ -763,7 +763,7 @@ De uitslag van een potje zelf verandert niet. Een nieuwe factor geldt ook voor e
 <ol><li>Tik onder de familiestand op <b>Winstpunten per spel</b> en kies een spel.</li>
 <li>Kies kort, gemiddeld of lang, of vul per aantal spelers in wat de winnaar krijgt. De andere plaatsen gaan vanzelf mee.</li>
 <li>Met <b>Terug naar standaard</b> draai je het terug.</li></ol>
-<p>Gezinsleden tellen vanzelf mee, gasten niet. Heeft een kind geen account? Voeg de naam toe bij <b>Iemand zonder account</b>.</p>
+<p>Gezinsleden staan vanzelf in de familiestand, gasten niet. Heeft een kind geen account? Voeg de naam toe bij <b>Iemand zonder account</b>.</p>
 <h3>Stand per spel</h3>
 <p>Elk spel heeft ook een eigen stand. Tik bij <b>Stand per spel</b> op een spel. Hier telt de factor niet mee. <b>Gem.</b> is hier de gemiddelde score van dat spel. Bij een losse uitslag zijn er geen scores; daar zie je de gemiddelde plek. Ook hier sorteer je door op een kop te tikken.</p>
 <h3>Losse uitslag</h3>
