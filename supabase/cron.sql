@@ -35,3 +35,20 @@ select cron.schedule(
   );
   $$
 );
+
+-- Thuis (v3.40) — elk half uur Brawl Stars bijwerken: potjes tellen, wat er nu te spelen is en (1x per dag) de knokkers.
+-- De functie doet hooguit één keer per 25 minuten iets. Veilig om opnieuw uit te voeren.
+select cron.unschedule(jobid) from cron.job where jobname = 'thuis-brawl';
+
+select cron.schedule(
+  'thuis-brawl',
+  '10,40 * * * *',
+  $$
+  select net.http_post(
+    url := 'https://istqegonfkfrkyddfajd.supabase.co/functions/v1/brawl',
+    body := '{"mode":"cron"}'::jsonb,
+    headers := '{"Content-Type":"application/json","apikey":"sb_publishable_antF0IJbE25Ie9I3i_KmBQ_qxF0vR8q"}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+  $$
+);

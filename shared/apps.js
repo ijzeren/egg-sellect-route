@@ -13,6 +13,7 @@ import { tileStatus as lendTile } from '../lending/plan.js';
 import { tileStatus as wishTile } from '../wishlist/plan.js';
 import { tileStatus as packTile } from '../packing/plan.js';
 import { tileStatus as scoreTile } from '../scores/plan.js';
+import { tileStatus as brawlTile } from '../brawl/plan.js';
 import './features.js';
 
 const DSH = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -230,6 +231,16 @@ export const APPS = [
     status({ account, storage }) {
       const d = account && account.teamId ? storage.get('scores', `${account.teamId}:data`) : null;
       return scoreTile((d && d.matches) || []);
+    },
+  },
+  {
+    id: 'brawl',
+    name: 'Brawl Stars-vergelijker',
+    route: 'brawl/',
+    icon: '🥊',
+    about: 'Welke knokker heeft per speltype de meeste kans om te winnen? Met de knokkers die ieder zelf heeft.',
+    status({ account, storage }) {
+      return brawlTile(account && account.teamId ? storage.get('brawl', `${account.teamId}:data`) : null);
     },
   },
 ];

@@ -446,3 +446,6 @@ verify_jwt = false
 
 [functions.groceries-products]
 verify_jwt = false
+
+[functions.brawl]
+verify_jwt = false

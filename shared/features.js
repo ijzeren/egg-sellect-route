@@ -48,6 +48,9 @@
     { app: 'scores', id: 'family', name: 'Familiestand', about: 'Eén stand over alle spellen samen, met een factor per persoon om leeftijd gelijk te trekken.', def: 'on' },
     { app: 'scores', id: 'quick', name: 'Losse uitslag', about: 'Van elk spel snel vastleggen wie er won, zonder punten bij te houden.', def: 'on' },
     { app: 'scores', id: 'ranking', name: 'Stand per spel', about: 'Wie er het vaakst wint, met gemiddelde en beste score.', def: 'on' },
+    { app: 'brawl', id: 'sync', name: 'Koppelen met spelerstag', about: 'Knokkers en niveaus van een speler vanzelf ophalen uit Brawl Stars.', def: 'on' },
+    { app: 'brawl', id: 'rotation', name: 'Nu te spelen', about: 'De speltypes die nu in het spel staan bovenaan, met de kaart.', def: 'on' },
+    { app: 'brawl', id: 'missing', name: 'Nog niet in bezit', about: 'Per speltype sterke knokkers die een speler nog niet heeft.', def: 'on' },
     { app: 'groceries', id: 'alternatives', parent: 'prices', name: 'Goedkoper of gezonder', about: 'Bij een boodschap een goedkoper of gezonder product van hetzelfde soort.', def: 'on' },
   ];
   const STATES = { on: 'Aan', test: 'Test', off: 'Uit' };
