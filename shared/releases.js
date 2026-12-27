@@ -10,6 +10,12 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.40.1', date: '2026-12-27', title: 'Brawl Stars: juiste namen van speltypes',
+    notes: [
+      { app: 'brawl', text: 'De koppeling met Brawl Stars staat aan. Speltypes zoals Brawl Hockey, Duels en Wipeout hebben nu hun gewone naam.', kb: 'brawl-vergelijker' },
+    ],
+  },
+  {
     version: '3.40.0', date: '2026-12-26', title: 'Nieuwe app: Brawl Stars-vergelijker',
     notes: [
       { app: 'brawl', text: 'Nieuw: kies een speltype en zie welke van jouw knokkers de meeste kans heeft om te winnen. Een beheerder zet de app aan bij Gezin → Apps.', kb: 'brawl-vergelijker' },

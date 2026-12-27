@@ -2,10 +2,11 @@
 //   stats   = { <speltype>: { <knokker-id>: [potjes, gewonnen] } }, van de server (brawl_rates, laatste 14 dagen)
 //   player  = { name, brawlers: { <knokker-id>: niveau } }, niveau 0 = onbekend (zelf aangevinkt)
 
-// Speltypes in de volgorde van het scherm. Een onbekend (nieuw) speltype krijgt vanzelf een naam uit zijn code.
+// Speltypes in de volgorde van het scherm, met de code van Brawl Stars (die heet soms anders dan in het spel). Een onbekend (nieuw) speltype krijgt vanzelf een naam uit zijn code.
 const MODES = [
   ['gemGrab', 'Gem Grab', '💎'], ['brawlBall', 'Brawl Ball', '⚽'], ['knockout', 'Knockout', '👊'], ['hotZone', 'Hot Zone', '🔥'],
-  ['heist', 'Heist', '💰'], ['bounty', 'Bounty', '⭐'], ['wipeout', 'Wipeout', '💥'], ['duels', 'Duels', '🤺'], ['brawlHockey', 'Brawl Hockey', '🏒'], ['basketBrawl', 'Basket Brawl', '🏀'],
+  ['heist', 'Heist', '💰'], ['bounty', 'Bounty', '⭐'], ['deathmatch', 'Wipeout', '💥'], ['tagTeam', 'Duels', '🤺'], ['airHockey', 'Brawl Hockey', '🏒'], ['basketBrawl', 'Basket Brawl', '🏀'],
+  ['deathmatch5v5', 'Wipeout 5v5', '💥'], ['brawlBall5V5', 'Brawl Ball 5v5', '⚽'], ['knockout5V5', 'Knockout 5v5', '👊'],
   ['soloShowdown', 'Solo Showdown', '💀'], ['duoShowdown', 'Duo Showdown', '👥'], ['trioShowdown', 'Trio Showdown', '👪'],
 ];
 const KNOWN = new Map(MODES.map(([id, name, icon], i) => [id, { id, name, icon, i }]));

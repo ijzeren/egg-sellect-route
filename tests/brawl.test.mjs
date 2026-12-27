@@ -6,7 +6,7 @@ import * as B from '../brawl/plan.js';
 
 const NOW = Date.UTC(2026, 11, 26, 12), T = '20261226T100000.000Z';
 const P = (tag, id) => ({ tag: '#' + tag, name: tag, brawler: { id, name: 'X', power: 11, trophies: 900 } });
-const match = (o = {}, t = T) => ({ battleTime: t, event: { id: 1, mode: 'gemGrab', map: 'Mine' }, battle: { mode: 'gemGrab', type: 'ranked', result: 'victory', teams: [[P('A', 1), P('B', 2), P('C', 3)], [P('D', 4), P('E', 1), P('F', 6)]], ...o } });
+const match = (o = {}, t = T) => ({ battleTime: t, event: { id: 1, mode: o.mode || 'gemGrab', map: 'Mine' }, battle: { mode: 'gemGrab', type: 'ranked', result: 'victory', teams: [[P('A', 1), P('B', 2), P('C', 3)], [P('D', 4), P('E', 1), P('F', 6)]], ...o } });
 
 test('spelerstag: hekje, spaties en de letter O', () => {
   assert.equal(normTag(' #2pp-o8 '), '2PP08');
@@ -21,6 +21,12 @@ test('potje: winnaars en verliezers, ook gezien vanaf de andere kant hetzelfde',
   assert.deepEqual([...a.s].sort(), [...d.s].sort());
   assert.equal(a.d, '2026-12-26'); assert.equal(a.m, 'gemGrab');
   assert.ok(!a.k.includes('#'), 'geen spelerstags bewaren');
+});
+
+test('speltype komt uit event.mode: Brawl Hockey is geen Brawl Ball', () => {
+  const m = match({ mode: 'brawlBall' }); m.event.mode = 'airHockey';
+  assert.equal(battleOf(m, 'A', NOW).m, 'airHockey'); assert.equal(B.modeOf('airHockey').name, 'Brawl Hockey');
+  m.event.mode = 'unknown'; assert.equal(battleOf(m, 'A', NOW).m, 'brawlBall');
 });
 
 test('potje telt niet mee: vriendschappelijk, gelijk, te oud, tegen robots, speler er niet bij', () => {

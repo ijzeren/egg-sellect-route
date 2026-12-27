@@ -54,7 +54,7 @@ const ids = p => (p?.brawlers ?? [p?.brawler]).map(b => b?.id).filter(Number.isI
 export function battleOf(item, tag, now = Date.now()) {
   const b = item?.battle, at = battleMs(item?.battleTime);
   if (!b || !(at <= now + DAY) || at < now - MAX_AGE_DAYS * DAY || !TYPES.has(b.type)) return null;
-  const mode = modeId(b.mode) || modeId(item.event?.mode);
+  const mode = modeId(item.event?.mode) || modeId(b.mode); // battle.mode is te grof: Brawl Hockey heet daar ook brawlBall
   if (!mode) return null;
   const sides = Array.isArray(b.teams) ? b.teams : (Array.isArray(b.players) ? b.players.map(p => [p]) : []);
   const own = '#' + tag, mine = sides.findIndex(t => Array.isArray(t) && t.some(p => p?.tag === own));
