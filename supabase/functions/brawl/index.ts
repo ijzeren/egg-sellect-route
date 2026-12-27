@@ -83,12 +83,16 @@ async function pool(): Promise<{ tags: string[]; at: string; pos: number }> {
 async function countBattles() {
   const p = await pool(), n = Math.min(PLAYERS_PER_RUN, p.tags.length);
   const turn = Array.from({ length: n }, (_, i) => p.tags[(p.pos + i) % p.tags.length]);
-  const battles = new Map<string, any>();
+  const battles = new Map<string, any>(), kinds: Record<string, number> = {}; // kinds: controle welke namen en teams Brawl Stars stuurt
   let failed = 0, status = 0;
   for (let i = 0; i < turn.length; i += 6) {
     await Promise.all(turn.slice(i, i + 6).map(async (tag) => {
       try {
-        for (const item of (await official(`/players/%23${tag}/battlelog`))?.items ?? []) { const b = battleOf(item, tag); if (b) battles.set(b.k, b); }
+        for (const item of (await official(`/players/%23${tag}/battlelog`))?.items ?? []) {
+          const b = battleOf(item, tag), x = item?.battle ?? {}, kind = [item?.event?.mode, x.mode, x.type, (x.teams ?? x.players ?? []).length, x.result ? "result" : x.rank ? "rank" : "-", b ? "telt" : "nee"].join("/");
+          kinds[kind] = (kinds[kind] ?? 0) + 1;
+          if (b) battles.set(b.k, b);
+        }
       } catch (e) { failed++; if (e instanceof ApiError) status = e.status; }
     }));
     if (failed >= 6 && !battles.size) throw new ApiError(status); // sleutel geweigerd of storing: niet doorgaan
@@ -102,7 +106,7 @@ async function countBattles() {
     added += Number(data) || 0;
   }
   await setState("pool", { ...p, pos: (p.pos + n) % p.tags.length });
-  return { players: n, failed, battles: all.length, added };
+  return { players: n, failed, battles: all.length, added, kinds };
 }
 
 async function cron() {
