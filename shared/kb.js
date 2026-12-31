@@ -461,9 +461,10 @@ De verwachte verkoop komt per adres uit de afspraken, de frequentie, de voorkeur
 <p>Gaat SumUp niet open? Dan meldt de app dat. Controleer of de SumUp-app op de telefoon staat. Egg-sellent houdt niet bij of er betaald is; dat zie je in SumUp.</p>`,
   },
   {
-    slug: 'eggs-voorraad', app: 'eggs', title: 'Voorraad bijhouden: leveringen, tellingen en correcties', updated: '2026-12-14', version: '3.29.2',
+    slug: 'eggs-voorraad', app: 'eggs', title: 'Voorraad bijhouden: leveringen, tellingen en correcties', updated: '2026-12-31', version: '3.40.2',
     body: `<p>De voorraad staat bij <b>Planning → Voorraad</b>. De app rekent hem zelf uit: geleverd, min kapot, min verkocht. <b>Elke verkoop gaat meteen van de voorraad af</b>, ook op de dag dat er een levering kwam. Bij de ronde zie je bovenaan hoeveel er nog op voorraad is.</p>
-<ul><li><b>Levering</b>: tik op <b>Levering van … ontvangen</b> en dan <b>Alles is binnen</b>. Vul daarna de kapotte eieren in (nooit meer dan er geleverd is). Alleen openen slaat nog niets op. Je hoeft daarna niet te tellen.</li>
+<ul><li><b>Besteld, nog niet binnen</b>: tik op <b>Levering toevoegen</b> en kies <b>Besteld, komt …</b>. De datum is altijd de <b>leverdatum</b>: de dag waarop de eieren komen, niet de dag waarop je bestelt. De app vult de eerstvolgende leverdag in; je kunt hem aanpassen.</li>
+<li><b>Levering</b>: tik op <b>Levering van … ontvangen</b> en dan <b>Alles is binnen</b>. Was de leverdag al voorbij, dan kies je of hij vandaag kwam of op die dag. Vul daarna de kapotte eieren in (nooit meer dan er geleverd is). Alleen openen slaat nog niets op. Je hoeft daarna niet te tellen.</li>
 <li><b>Voorraad tellen</b>: zet de voorraad op wat er echt ligt. Kies <b>Vóór de ronde</b> (wat je daarna verkoopt, gaat er nog af) of <b>Na de ronde</b> (de verkoop van die dag is er al af). De app kiest zelf <b>Vóór de ronde</b> als er die dag nog niets verkocht is of net een levering binnenkwam. Het verschil met de berekening zie je meteen.</li>
 <li><b>Voorraad corrigeren</b>: eieren <b>eraf</b> (kapot, eigen gebruik, weggegeven) of <b>erbij</b> (gevonden), met een reden. Gebruik dit als je weet wat er gebeurd is; tel als je het niet weet.</li></ul>
 <p><b>Achteraf wijzigen</b>: bij <b>Leveringen, tellingen en correcties</b> tik je op een regel en pas je de datum, de aantallen of de kapotte eieren aan, of verwijder je hem. Een levering of correctie voor een eerdere dag voeg je toe en zet je op die datum. De voorraad en het besteladvies worden meteen opnieuw berekend.

@@ -274,7 +274,7 @@ html.pop::view-transition-old(root){animation-name:vt-out-r;z-index:2} html.pop:
 
 <script>
 'use strict';
-const APP_VERSION = '3.40.1';
+const APP_VERSION = '3.40.2';
 const KEY = 'eggselent-data-v1';
 const UIKEY = 'eggselent-ui-v1';
 
@@ -1072,6 +1072,13 @@ function expectedBetween(from, to){
   return { rows, total: Math.round(sum(rows, x => x.exp)), agreed: sum(rows, x => x.eggs), teamRatio };
 }
 const nextOnDow = (from, d, incl) => { for (let i = incl ? 0 : 1; i < 15; i++) { const x = addDays(from, i); if (dow(x) === d) return x; } return from; };
+// Leverdatum van een nieuwe bestelling: de eerstvolgende vaste leverdag ná vandaag waarvoor nog niets is vastgelegd.
+// Nooit vandaag: de dag van bestellen is niet de dag van leveren.
+function orderDelivery(T, d, stock){
+  let x = nextOnDow(T, d, false);
+  while (stock.some(e => e.kind === 'delivery' && e.date === x && !isEmptyDelivery(e))) x = addDays(x, 7);
+  return x;
+}
 // Lege levering: niets besteld en niets geleverd (bijv. "Levering toevoegen" niet afgemaakt). Telt nergens mee.
 const isEmptyDelivery = e => e.kind === 'delivery' && e.delivered == null && !((e.ordered || 0) > 0);
 // Invoer zonder inhoud (net geopend en nog niets ingevuld): wordt bij sluiten weggegooid en niet naar de server gestuurd.
@@ -1684,7 +1691,7 @@ function supplySection(){
       let t, st2;
       if (e.kind === 'count') { const d = diffs[e.id]; t = `Telling ${e.moment === 'start' ? 'vóór' : 'na'} de ronde: ${e.counted ?? '–'}`; st2 = d ? (d.diff === 0 ? 'klopte' : `${d.diff > 0 ? '+' : ''}${d.diff} t.o.v. berekend`) : ''; }
       else if (e.kind === 'adjust') { t = `Correctie: ${e.qty > 0 ? '+' : e.qty < 0 ? '−' : ''}${Math.abs(e.qty ?? 0)}`; st2 = e.qty > 0 ? 'erbij' : 'eraf'; }
-      else if (e.delivered == null) { t = `Besteld: ${e.ordered ?? 0}`; st2 = 'nog onderweg'; }
+      else if (e.delivered == null) { t = `Besteld: ${e.ordered ?? 0}`; st2 = e.date < sp.T ? 'nog niet ontvangen' : 'nog onderweg, dit is de leverdatum'; }
       else { t = `Geleverd: ${e.delivered}`; st2 = `${e.broken ? `${e.broken} kapot · netto ${Math.max(0, e.delivered - e.broken)}` : 'niets kapot'}${e.ordered != null && e.ordered !== e.delivered ? ` · besteld ${e.ordered}` : ''}`; }
       return `<button class="cell" data-act="stockedit" data-id="${esc(e.id)}"><span class="tx"><span class="tt">${esc(fmtShort(e.date))} · ${t}</span>${st2 ? `<span class="st">${st2}${e.note ? ' · ' + esc(e.note) : ''}</span>` : ''}</span>${chev()}</button>`;
     }).join('') + (eggEvs.length > 6 && !ui.showAllStock ? '<button class="cell tint center" data-act="showallstock">Toon alles</button>' : '')),
@@ -1813,7 +1820,9 @@ function sheetStock(){
   const title = isWaf ? (e.kind === 'wafelin' ? 'Pakjes ontvangen' : 'Pakjes tellen') : isBox ? { boxes: 'Doosjes gekocht', boxreturn: 'Doosjes terug', boxcount: 'Doosjes tellen' }[e.kind] : isCount ? 'Telling' : e.kind === 'adjust' ? 'Correctie' : e.delivered == null ? 'Bestelling' : 'Levering';
   const num = (f, v, ph) => `<input type="number" inputmode="numeric" min="0" data-field="${f}" value="${v ?? ''}" placeholder="${ph}">`;
   let h = `<div class="sheet-h"><span></span><div class="nav-t">${title}</div><div class="nav-r"><button class="nb bold" data-act="closesheet">Gereed</button></div></div><div class="sheet-c">`;
-  h += sec('', grp(`<label class="cell field"><span class="fl">Datum</span><input type="date" data-field="st_date" value="${esc(e.date)}"></label>`));
+  h += sec('', grp(`<label class="cell field"><span class="fl">${e.kind === 'delivery' ? 'Leverdatum' : isCount ? 'Geteld op' : 'Datum'}</span><input type="date" data-field="st_date" value="${esc(e.date)}"></label>`),
+    e.kind === 'delivery' && e.delivered == null ? 'De dag waarop de eieren komen, niet de dag waarop je bestelt.'
+      : isCount && e.counted != null && e.date < todayStr() ? 'Vandaag opnieuw geteld? Laat deze staan en kies Voorraad tellen.' : '');
   if (isWaf) {
     const f = e.kind === 'wafelin' ? 'st_delivered' : 'st_counted', val = e.kind === 'wafelin' ? e.delivered : e.counted;
     const d = e.kind === 'wafelcount' ? ((wafelStock(e.date) || { diffs: {} }).diffs[e.id]) : null;
@@ -1846,7 +1855,8 @@ function sheetStock(){
     h += sec('Ontvangen', grp(`<label class="cell field"><span class="fl">Geleverd</span>${num('st_delivered', e.delivered, 'nog niet')}</label>
       <label class="cell field"><span class="fl">Kapot</span>${num('st_broken', e.broken || '', '0').replace('min="0"', `min="0"${e.delivered != null ? ` max="${e.delivered}"` : ''}`)}</label>
       ${e.delivered != null ? `<div class="cell"><span class="tx"><span class="tt">Netto erbij</span></span><span class="tr num"><b style="color:var(--label)">${Math.max(0, (e.delivered || 0) - (e.broken || 0))}</b></span></div>` : ''}
-      ${e.delivered == null && (e.ordered || 0) > 0 ? `<button class="cell tint" data-act="stockall"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Alles is binnen: ${e.ordered}</span><span class="st">Daarna kun je kapotte eieren invullen</span></span></button>` : ''}`),
+      ${e.delivered == null && (e.ordered || 0) > 0 ? `<button class="cell tint" data-act="stockall" data-d="${T}"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">${e.date < T ? 'Vandaag binnengekomen' : 'Alles is binnen'}: ${e.ordered}</span><span class="st">${e.date !== T ? 'De leverdatum wordt vandaag' : 'Daarna kun je kapotte eieren invullen'}</span></span></button>
+      ${e.date < T ? `<button class="cell tint" data-act="stockall" data-d="${esc(e.date)}"><span class="ico" style="background:var(--green)">${I('check')}</span><span class="tx"><span class="tt">Op ${esc(fmtShort(e.date))} binnengekomen: ${e.ordered}</span><span class="st">De leverdatum blijft zo</span></span></button>` : ''}` : ''}`),
       future && e.delivered != null ? `Telt pas mee in de voorraad op ${esc(fmtLong(e.date))}; tot dan als onderweg.` : 'Vul in als de levering binnen is. Kapotte eieren gaan van de levering af.');
     // Achteraf gewijzigd? Een telling na deze levering zet de voorraad weer op wat toen geteld is.
     const fix = e.delivered != null && !future ? countAfterDelivery(e) : null;
@@ -2362,12 +2372,21 @@ document.addEventListener('click', e => {
           break;
         }
       }
-      const e = { id: uid(), date: T, kind, ordered: null, delivered: null, broken: 0, counted: null, box6: null, box10: null, note: '' };
+      if (kind === 'delivery' && !el.dataset.when) {
+        const next = orderDelivery(T, db.settings.deliveryDow ?? 3, stockEvents());
+        actionSheet({ title: 'Levering toevoegen', message: 'Zijn de eieren er al?',
+          actions: [{ label: `Besteld, komt ${fmtShort(next)}`, value: next }, { label: 'Vandaag binnengekomen', value: T }] }).then(when => {
+          if (!when) return;
+          const b = document.createElement('button'); Object.assign(b.dataset, { act: 'stocknew', kind: 'delivery', force: '1', when }); b.style.display = 'none'; document.body.appendChild(b); b.click(); b.remove();
+        });
+        break;
+      }
+      const e = { id: uid(), date: el.dataset.when || T, kind, ordered: null, delivered: null, broken: 0, counted: null, box6: null, box10: null, note: '' };
       // telling: vóór de ronde als er vandaag nog niets verkocht is of er vandaag een levering binnenkwam
       if (kind === 'count') e.moment = !(salesByDate(T, T).get(T) > 0) || stockEvents().some(x => x.kind === 'delivery' && x.date === T && x.delivered != null) ? 'start' : 'end';
       if (kind === 'adjust') { e.qty = null; e.at = new Date().toISOString(); ui.adjNeg = true; } // moment van invoeren
       db.stock.push(e); save(true); ui.stockId = e.id; openSheet('stock');
-      setTimeout(() => { const f = document.querySelector(isBoxEv(e) ? '[data-field=st_box6]' : (kind === 'count' || kind === 'wafelcount') ? '[data-field=st_counted]' : kind === 'adjust' ? '[data-field=st_qty]' : '[data-field=st_delivered]'); if (f) f.focus(); }, 400);
+      setTimeout(() => { const f = document.querySelector(isBoxEv(e) ? '[data-field=st_box6]' : (kind === 'count' || kind === 'wafelcount') ? '[data-field=st_counted]' : kind === 'adjust' ? '[data-field=st_qty]' : e.date > T ? '[data-field=st_ordered]' : '[data-field=st_delivered]'); if (f) f.focus(); }, 400);
       break;
     }
     case 'stockorder': {
@@ -2399,7 +2418,7 @@ document.addEventListener('click', e => {
     case 'streason': { const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break; e.note = e.note === el.dataset.r ? '' : el.dataset.r; save(); renderSheet(); break; }
     case 'stockall': {
       const e = stockEvents().find(x => x.id === ui.stockId); if (!e) break;
-      e.delivered = e.ordered; if (e.date > todayStr()) e.date = todayStr(); save(); renderSheet(); render();
+      e.delivered = e.ordered; e.date = el.dataset.d || todayStr(); save(); renderSheet(); render();
       setTimeout(() => { const f = document.querySelector('[data-field=st_broken]'); if (f) f.focus(); }, 300);
       break;
     }
@@ -2675,6 +2694,8 @@ function onField(e){
     else if (k === 'qty') { const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se.qty = n == null ? null : (se.qty != null ? (se.qty < 0 ? -1 : 1) : (ui.adjNeg !== false ? -1 : 1)) * n; }
     else {
       const n = el.value === '' ? null : Math.max(0, Math.round(+el.value)); se[k] = k === 'broken' ? (n || 0) : n;
+      // nog onderweg: 0 geleverd betekent nog niets binnen, niet een ontvangen levering van 0
+      if (k === 'delivered' && n === 0 && se.kind === 'delivery' && se.date > todayStr()) se.delivered = null;
       // kapot nooit meer dan geleverd
       if ((k === 'broken' || k === 'delivered') && se.kind === 'delivery' && se.delivered != null && (se.broken || 0) > se.delivered) se.broken = se.delivered;
     }

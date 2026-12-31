@@ -10,6 +10,13 @@
 // - Ingewikkelde functie? Schrijf er ook een kennisbankartikel bij (shared/kb.js) en verwijs ernaar met `kb`.
 export const RELEASES = [
   {
+    version: '3.40.2', date: '2026-12-31', title: 'Eieren: besteldatum en leverdatum uit elkaar',
+    notes: [
+      { app: 'eggs', text: 'Voeg je een levering toe, dan vraagt de app of de eieren er al zijn. Nog niet? Dan krijgt de bestelling de eerstvolgende leverdag als datum, niet de dag van vandaag.', kb: 'eggs-voorraad' },
+      { app: 'eggs', text: 'Komt een levering later dan gepland, dan kies je zelf of hij vandaag kwam of op de geplande dag.', kb: 'eggs-voorraad' },
+    ],
+  },
+  {
     version: '3.40.1', date: '2026-12-27', title: 'Brawl Stars: juiste namen van speltypes',
     notes: [
       { app: 'brawl', text: 'De koppeling met Brawl Stars staat aan. Speltypes zoals Brawl Hockey, Duels en Wipeout hebben nu hun gewone naam.', kb: 'brawl-vergelijker' },
