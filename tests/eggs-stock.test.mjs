@@ -80,3 +80,15 @@ test('verwachting rekent met de echte verkoop zodra er een week met afspraken is
   assert.match(grab('expectedBetween'), /teamRatioOf\(r\)/, 'besteladvies gebruikt dezelfde regel');
   assert.match(grab('orderAdvice'), /teamRatioOf\(r\)/, 'weekverwachting gebruikt dezelfde regel');
 });
+
+test('nieuwe bestelling: leverdatum is de eerstvolgende vrije leverdag, nooit de besteldag', () => {
+  const src = `const addDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const dow = d => new Date(d + 'T12:00:00Z').getUTCDay();
+    ${html.match(/const nextOnDow = [^\n]+/)[0]} ${html.match(/const isEmptyDelivery = [^\n]+/)[0]} ${grab('orderDelivery')} return orderDelivery;`;
+  const f = new Function(src)();
+  assert.equal(f('2026-12-26', 3, []), '2026-12-30', 'zaterdag besteld, woensdag geleverd');
+  assert.equal(f('2026-12-30', 3, []), '2027-01-06', 'op de leverdag besteld: volgende week');
+  const o = date => ({ kind: 'delivery', date, ordered: 720, delivered: null });
+  assert.equal(f('2026-12-26', 3, [o('2026-12-30')]), '2027-01-06', 'woensdag is al vastgelegd');
+  assert.equal(f('2026-12-26', 3, [{ ...o('2026-12-30'), ordered: 0 }]), '2026-12-30', 'lege levering telt niet');
+});
